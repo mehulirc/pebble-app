@@ -1,0 +1,11 @@
+{
+  "name": "pebble-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pebble conversational alarm app — interactive prototype",
+  "scripts": {
+    "dev": "npx --yes serve . -l 3000",
+    "preview": "npm run dev",
+    "build": "node -e \"console.log('Static site — no build step required')\""
+  }
+}

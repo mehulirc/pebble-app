@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pebble – Conversational Alarm App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Lora:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+
+<div class="page-header">
+  <h1>Pebble</h1>
+  <p>interactive prototype · all 8 screens</p>
+</div>
+
+<div class="screen-nav">
+  <button class="nav-btn active" onclick="goScreen('onboarding',this)">1 · Onboard</button>
+  <button class="nav-btn" onclick="goScreen('home',this)">2 · Home</button>
+  <button class="nav-btn" onclick="goScreen('voice',this)">3 · Speak</button>
+  <button class="nav-btn" onclick="goScreen('confirm',this)">4 · Confirm</button>
+  <button class="nav-btn" onclick="goScreen('alarms',this)">5 · Alarms</button>
+  <button class="nav-btn" onclick="goScreen('ringing',this)">6 · Ringing</button>
+  <button class="nav-btn" onclick="goScreen('memory',this)">7 · Memory</button>
+  <button class="nav-btn" onclick="goScreen('settings',this)">8 · Settings</button>
+</div>
+
+<div class="phone-shell">
+
+<!-- ═══════════════════════════════════════
+     1 · ONBOARDING  (bg-main exact gradient)
+═══════════════════════════════════════ -->
+<div class="screen bg-main active" id="screen-onboarding">
+  <div class="status-bar">
+    <span style="opacity:0">9:41</span>
+    <div class="status-icons">
+      <svg width="16" height="11" viewBox="0 0 16 11" fill="rgba(45,31,26,0.55)"><rect x="0" y="7" width="3" height="4" rx="0.5"/><rect x="4.5" y="4.5" width="3" height="6.5" rx="0.5"/><rect x="9" y="2" width="3" height="9" rx="0.5"/><rect x="13.5" y="0" width="2.5" height="11" rx="0.5"/></svg>
+      <svg width="16" height="12" viewBox="0 0 24 17" fill="none" stroke="rgba(45,31,26,0.55)" stroke-width="2" stroke-linecap="round"><path d="M1 6C4.5 2.5 8 1 12 1s7.5 1.5 11 5"/><path d="M4 10c2-2 5-3.5 8-3.5s6 1.5 8 3.5"/><path d="M7.5 14c1.3-1.3 2.8-2 4.5-2s3.2.7 4.5 2"/><circle cx="12" cy="17" r="1" fill="rgba(45,31,26,0.55)" stroke="none"/></svg>
+      <svg width="25" height="12" viewBox="0 0 26 12" fill="none"><rect x="0.5" y="0.5" width="22" height="11" rx="3.5" stroke="rgba(45,31,26,0.45)"/><rect x="2" y="2" width="17" height="8" rx="2" fill="rgba(45,31,26,0.5)"/><path d="M24 4v4a2 2 0 000-4z" fill="rgba(45,31,26,0.35)"/></svg>
+    </div>
+  </div>
+
+  <div style="flex:1; display:flex; flex-direction:column; padding:20px 28px 36px; justify-content:space-between;">
+
+    <!-- Orb — exact style from reference image 1 -->
+    <div style="display:flex; flex-direction:column; align-items:center; gap:20px; padding-top:10px;" class="fade-up">
+      <div style="position:relative; width:170px; height:170px; display:flex; align-items:center; justify-content:center;" class="float">
+        <!-- Radial rings like ref image 1 -->
+        <svg style="position:absolute; inset:0;" width="170" height="170" viewBox="0 0 170 170">
+          <circle cx="85" cy="85" r="82" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="0.8"/>
+          <circle cx="85" cy="85" r="75" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="0.7"/>
+          <circle cx="85" cy="85" r="67" fill="none" stroke="rgba(255,255,255,0.17)" stroke-width="0.7"/>
+          <circle cx="85" cy="85" r="59" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="0.6"/>
+          <circle cx="85" cy="85" r="51" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="0.6"/>
+        </svg>
+        <!-- The orb blob itself -->
+        <div style="width:100px; height:100px; border-radius:50%; overflow:hidden; box-shadow:0 8px 40px rgba(232,160,180,0.55), inset 0 -4px 16px rgba(196,168,216,0.4);">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <defs>
+              <radialGradient id="orbG1" cx="32%" cy="28%" r="75%">
+                <stop offset="0%" stop-color="#FDE8DC"/>
+                <stop offset="28%" stop-color="#F5B8A0"/>
+                <stop offset="58%" stop-color="#E8A0B4"/>
+                <stop offset="100%" stop-color="#C4A8D8"/>
+              </radialGradient>
+            </defs>
+            <circle cx="50" cy="50" r="50" fill="url(#orbG1)"/>
+            <ellipse cx="34" cy="26" rx="16" ry="14" fill="rgba(255,240,235,0.55)" transform="rotate(-15,34,26)"/>
+            <ellipse cx="65" cy="33" rx="9" ry="8" fill="rgba(255,245,240,0.4)"/>
+            <ellipse cx="38" cy="62" rx="11" ry="9" fill="rgba(232,113,90,0.18)"/>
+            <circle cx="62" cy="65" r="4.5" fill="rgba(180,80,60,0.24)"/>
+            <circle cx="26" cy="50" r="6" fill="rgba(255,255,255,0.2)"/>
+          </svg>
+        </div>
+      </div>
+
+      <div style="text-align:center;">
+        <h2 style="font-size:24px; font-weight:400; color:var(--dark-text); letter-spacing:-0.3px; font-family:'Lora', serif; font-style:italic;">Hello, I'm Pebble.</h2>
+        <p style="font-size:13px; color:var(--mid-text); margin-top:7px; line-height:1.5;">Your mornings, remembered.</p>
+      </div>
+    </div>
+
+    <!-- Fields -->
+    <div style="display:flex; flex-direction:column; gap:12px;">
+      <div>
+        <p style="font-size:11px; color:var(--mid-text); margin-bottom:7px; font-weight:500; letter-spacing:0.3px;">What should I call you?</p>
+        <input class="soft-input" placeholder="Your name" value="Mehuli"/>
+      </div>
+      <div>
+        <p style="font-size:11px; color:var(--mid-text); margin-bottom:7px; font-weight:500; letter-spacing:0.3px;">Usual wake time?</p>
+        <input class="soft-input" placeholder="e.g. 7:00 AM" value="7:00 AM"/>
+      </div>
+    </div>
+
+    <!-- Bottom -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="progress-dots">
+        <div class="pdot active"></div><div class="pdot"></div><div class="pdot"></div>
+      </div>
+      <button class="cta-btn" onclick="goScreen('home', document.querySelectorAll('.nav-btn')[1])">Let's begin →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     2 · HOME  (exact gradient, time-aware)
+═══════════════════════════════════════ -->
+<div class="screen bg-main" id="screen-home">
+  <div class="status-bar">
+    <span id="home-time" style="font-size:13px; font-weight:500; color:var(--dark-text);">9:41</span>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <svg width="16" height="11" viewBox="0 0 16 11" fill="rgba(45,31,26,0.55)"><rect x="0" y="7" width="3" height="4" rx="0.5"/><rect x="4.5" y="4.5" width="3" height="6.5" rx="0.5"/><rect x="9" y="2" width="3" height="9" rx="0.5"/><rect x="13.5" y="0" width="2.5" height="11" rx="0.5"/></svg>
+      <svg width="16" height="12" viewBox="0 0 24 17" fill="none" stroke="rgba(45,31,26,0.55)" stroke-width="2" stroke-linecap="round"><path d="M1 6C4.5 2.5 8 1 12 1s7.5 1.5 11 5"/><path d="M4 10c2-2 5-3.5 8-3.5s6 1.5 8 3.5"/><path d="M7.5 14c1.3-1.3 2.8-2 4.5-2s3.2.7 4.5 2"/><circle cx="12" cy="17" r="1" fill="rgba(45,31,26,0.55)" stroke="none"/></svg>
+      <svg width="25" height="12" viewBox="0 0 26 12" fill="none"><rect x="0.5" y="0.5" width="22" height="11" rx="3.5" stroke="rgba(45,31,26,0.45)"/><rect x="2" y="2" width="17" height="8" rx="2" fill="rgba(45,31,26,0.5)"/><path d="M24 4v4a2 2 0 000-4z" fill="rgba(45,31,26,0.35)"/></svg>
+    </div>
+  </div>
+
+  <div style="flex:1; display:flex; flex-direction:column; padding:18px 24px 32px;">
+    <!-- Greeting row -->
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:4px;">
+      <div>
+        <p style="font-size:16px; font-weight:600; color:var(--dark-text);">Hey Mehuli,</p>
+        <p style="font-size:12px; color:var(--soft-text); margin-top:2px;">It's your 12th day</p>
+      </div>
+      <!-- Calendar icon — line drawing, opens modal -->
+      <button onclick="document.getElementById('cal-modal').classList.add('open')"
+        style="width:36px; height:36px; border-radius:12px; background:rgba(255,255,255,0.4); border:1px solid rgba(255,255,255,0.65); display:flex; align-items:center; justify-content:center; cursor:pointer;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(45,31,26,0.7)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Main question — time aware, big and centred -->
+    <div style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:32px;">
+      <p id="home-greeting" style="font-size:22px; font-weight:400; color:var(--dark-text); line-height:1.4; font-family:'Lora', serif;">What's your day<br>looking like tomorrow?</p>
+
+      <!-- The + / mic button exactly like reference -->
+      <button onclick="goScreen('voice', document.querySelectorAll('.nav-btn')[2])"
+        style="width:52px; height:52px; border-radius:50%; background:rgba(30,20,15,0.85); border:none; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 6px 28px rgba(0,0,0,0.22); transition:transform 0.2s ease;"
+        onmouseover="this.style.transform='scale(1.07)'" onmouseout="this.style.transform='scale(1)'">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+      </button>
+
+      <p style="font-size:11px; color:var(--soft-text); margin-top:-16px;">tap to speak your day</p>
+    </div>
+
+    <!-- Bottom cards — line icons only, no emoji -->
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <div class="glass-card" style="padding:16px 14px; cursor:pointer;" onclick="goScreen('alarms', document.querySelectorAll('.nav-btn')[4])">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(45,31,26,0.55)" stroke-width="1.6" stroke-linecap="round" style="margin-bottom:6px;">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        <p style="font-size:11px; color:var(--soft-text); margin-bottom:3px;">Next alarm</p>
+        <p style="font-size:18px; font-weight:500; color:var(--dark-text);">7:00</p>
+        <p style="font-size:10px; color:var(--soft-text);">Wake up</p>
+      </div>
+      <div class="glass-card" style="padding:16px 14px; cursor:pointer;" onclick="goScreen('alarms', document.querySelectorAll('.nav-btn')[4])">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(45,31,26,0.55)" stroke-width="1.6" stroke-linecap="round" style="margin-bottom:6px;">
+          <circle cx="12" cy="12" r="9"/><path d="M12 8v4l2 2"/>
+        </svg>
+        <p style="font-size:11px; color:var(--soft-text); margin-bottom:3px;">Reminder</p>
+        <p style="font-size:18px; font-weight:500; color:var(--dark-text);">8:30</p>
+        <p style="font-size:10px; color:var(--soft-text);">Medicine</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Calendar modal -->
+  <div class="modal-overlay" id="cal-modal" onclick="this.classList.remove('open')">
+    <div class="modal-sheet" onclick="event.stopPropagation()">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <p style="font-size:16px; font-weight:600; color:var(--dark-text);">May 2026</p>
+        <button onclick="document.getElementById('cal-modal').classList.remove('open')" style="background:none;border:none;cursor:pointer;font-size:20px;color:var(--soft-text);">×</button>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; font-size:11px; color:var(--soft-text); margin-bottom:8px;">
+        <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center;">
+        <span></span><span></span><span></span>
+        <span style="font-size:13px; color:var(--soft-text);">1</span>
+        <span style="font-size:13px; color:var(--soft-text);">2</span>
+        <span style="font-size:13px; color:var(--soft-text);">3</span>
+        <span style="font-size:13px; color:var(--soft-text);">4</span>
+        <span style="font-size:13px; color:var(--soft-text);">5</span><span style="font-size:13px; color:var(--soft-text);">6</span><span style="font-size:13px; color:var(--soft-text);">7</span><span style="font-size:13px; color:var(--soft-text);">8</span><span style="font-size:13px; color:var(--soft-text);">9</span><span style="font-size:13px; color:var(--soft-text);">10</span><span style="font-size:13px; color:var(--soft-text);">11</span>
+        <span style="font-size:13px; color:var(--soft-text);">12</span><span style="font-size:13px; color:var(--soft-text);">13</span><span style="font-size:13px; color:var(--soft-text);">14</span><span style="font-size:13px; color:var(--soft-text);">15</span><span style="font-size:13px; color:var(--soft-text);">16</span><span style="font-size:13px; color:var(--soft-text);">17</span><span style="font-size:13px; color:var(--soft-text);">18</span>
+        <span style="font-size:13px; color:var(--soft-text);">19</span><span style="font-size:13px; color:var(--soft-text);">20</span><span style="font-size:13px; color:var(--soft-text);">21</span>
+        <span style="font-size:13px; font-weight:600; color:white; background:linear-gradient(135deg,#E8715A,#C05A47); border-radius:50%; width:26px;height:26px;display:flex;align-items:center;justify-content:center;margin:0 auto;">22</span>
+        <span style="font-size:13px; color:var(--soft-text);">23</span><span style="font-size:13px; color:var(--soft-text);">24</span><span style="font-size:13px; color:var(--soft-text);">25</span>
+        <span style="font-size:13px; color:var(--soft-text);">26</span><span style="font-size:13px; color:var(--soft-text);">27</span><span style="font-size:13px; color:var(--soft-text);">28</span><span style="font-size:13px; color:var(--soft-text);">29</span><span style="font-size:13px; color:var(--soft-text);">30</span><span style="font-size:13px; color:var(--soft-text);">31</span>
+      </div>
+      <div style="margin-top:16px; padding-top:14px; border-top:1px solid rgba(45,31,26,0.1);">
+        <p style="font-size:11px; color:var(--soft-text); margin-bottom:8px; letter-spacing:1px; text-transform:uppercase;">Today's alarms</p>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--dark-text);"><span>Wake up</span><span style="color:var(--mid-text);">7:00</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--dark-text);"><span>Medicine</span><span style="color:var(--mid-text);">8:30</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--dark-text);"><span>Leave for college</span><span style="color:var(--mid-text);">8:20</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     3 · SPEAK / VOICE  (audio-first, not chat)
+═══════════════════════════════════════ -->
+<div class="screen bg-main" id="screen-voice">
+  <div class="status-bar">
+    <button onclick="goScreen('home', document.querySelectorAll('.nav-btn')[1])" style="background:none;border:none;cursor:pointer;display:flex;align-items:center;gap:4px;color:var(--dark-text);font-family:var(--font);font-size:13px;opacity:0.65;">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="10 16 4 10 10 4"/></svg>
+    </button>
+    <span style="font-size:12px; color:var(--soft-text); font-weight:400;" id="voice-status-txt">Ready</span>
+    <div style="width:32px;"></div>
+  </div>
+
+  <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:24px 28px 32px;">
+
+    <!-- IDLE STATE -->
+    <div id="voice-idle" style="display:flex; flex-direction:column; align-items:center; gap:28px; flex:1; justify-content:center; width:100%;">
+      <div style="text-align:center;">
+        <p style="font-size:22px; font-weight:400; color:var(--dark-text); line-height:1.4; font-family:'Lora', serif;">Tell me your day</p>
+        <p style="font-size:13px; color:var(--soft-text); margin-top:8px;">I'll figure out what matters</p>
+      </div>
+
+      <!-- Orb — same as onboarding, acts as the mic button -->
+      <div style="position:relative; display:flex; align-items:center; justify-content:center; width:160px; height:160px;" onclick="startRecording()">
+        <div id="ring1" style="position:absolute; width:160px; height:160px; border-radius:50%; border:1.5px solid rgba(245,166,138,0.0);"></div>
+        <div id="ring2" style="position:absolute; width:160px; height:160px; border-radius:50%; border:1.5px solid rgba(232,160,180,0.0);"></div>
+        <svg style="position:absolute;" width="160" height="160" viewBox="0 0 160 160">
+          <circle cx="80" cy="80" r="75" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="0.7"/>
+          <circle cx="80" cy="80" r="66" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="0.7"/>
+          <circle cx="80" cy="80" r="57" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.6"/>
+          <circle cx="80" cy="80" r="48" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="0.6"/>
+        </svg>
+        <div style="width:100px; height:100px; border-radius:50%; overflow:hidden; cursor:pointer; box-shadow:0 8px 40px rgba(232,160,180,0.5), inset 0 -4px 16px rgba(196,168,216,0.4); transition:transform 0.2s ease;"
+          onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <defs>
+              <radialGradient id="orbG3" cx="32%" cy="28%" r="75%">
+                <stop offset="0%" stop-color="#FDE8DC"/>
+                <stop offset="28%" stop-color="#F5B8A0"/>
+                <stop offset="58%" stop-color="#E8A0B4"/>
+                <stop offset="100%" stop-color="#C4A8D8"/>
+              </radialGradient>
+            </defs>
+            <circle cx="50" cy="50" r="50" fill="url(#orbG3)"/>
+            <ellipse cx="34" cy="26" rx="16" ry="14" fill="rgba(255,240,235,0.55)" transform="rotate(-15,34,26)"/>
+            <ellipse cx="65" cy="33" rx="9" ry="8" fill="rgba(255,245,240,0.4)"/>
+            <ellipse cx="38" cy="62" rx="11" ry="9" fill="rgba(232,113,90,0.18)"/>
+            <circle cx="62" cy="65" r="4.5" fill="rgba(180,80,60,0.24)"/>
+            <circle cx="26" cy="50" r="6" fill="rgba(255,255,255,0.2)"/>
+          </svg>
+        </div>
+      </div>
+
+      <p style="font-size:12px; color:var(--soft-text);">tap the orb to speak</p>
+    </div>
+
+    <!-- RECORDING STATE -->
+    <div id="voice-recording" style="display:none; flex-direction:column; align-items:center; gap:24px; flex:1; justify-content:center; width:100%;">
+      <!-- Transcript -->
+      <p class="transcript-text" id="transcript-display"></p>
+
+      <!-- Waveform -->
+      <div class="waveform" id="waveform">
+        <div class="wbar" style="--peak:8px; animation-delay:0s;"></div>
+        <div class="wbar" style="--peak:22px; animation-delay:0.08s;"></div>
+        <div class="wbar" style="--peak:32px; animation-delay:0.16s;"></div>
+        <div class="wbar" style="--peak:18px; animation-delay:0.24s;"></div>
+        <div class="wbar" style="--peak:36px; animation-delay:0.06s;"></div>
+        <div class="wbar" style="--peak:26px; animation-delay:0.18s;"></div>
+        <div class="wbar" style="--peak:14px; animation-delay:0.12s;"></div>
+        <div class="wbar" style="--peak:30px; animation-delay:0.22s;"></div>
+        <div class="wbar" style="--peak:20px; animation-delay:0.04s;"></div>
+        <div class="wbar" style="--peak:28px; animation-delay:0.14s;"></div>
+        <div class="wbar" style="--peak:10px; animation-delay:0.2s;"></div>
+        <div class="wbar" style="--peak:34px; animation-delay:0.1s;"></div>
+        <div class="wbar" style="--peak:16px; animation-delay:0.26s;"></div>
+      </div>
+
+      <p style="font-size:13px; color:var(--soft-text);">listening…</p>
+
+      <!-- Tap to stop -->
+      <button onclick="doProcessing()"
+        style="padding:12px 28px; border-radius:100px; background:rgba(255,255,255,0.35); border:1px solid rgba(255,255,255,0.6); font-family:var(--font); font-size:13px; color:var(--dark-text); cursor:pointer;">
+        done
+      </button>
+    </div>
+
+    <!-- PROCESSING STATE -->
+    <div id="voice-processing" style="display:none; flex-direction:column; align-items:center; gap:18px; flex:1; justify-content:center;">
+      <p style="font-size:16px; color:var(--dark-text); font-family:'Lora',serif; font-style:italic;">thinking…</p>
+      <div style="width:40px; height:3px; border-radius:100px; background:rgba(45,31,26,0.2); overflow:hidden; position:relative;">
+        <div style="height:100%; width:60%; border-radius:100px; background:var(--dark-text); animation:grad-shift 1.2s ease infinite; background-size:200% 100%;"></div>
+      </div>
+    </div>
+
+    <!-- Bottom text input bar — audio-first, text secondary -->
+    <div id="voice-text-bar" style="width:100%; display:flex; align-items:center; gap:10px;">
+      <div style="flex:1; background:rgba(255,255,255,0.35); backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,0.6); border-radius:100px; display:flex; align-items:center; padding:11px 16px; gap:10px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(45,31,26,0.4)" stroke-width="1.8" stroke-linecap="round"><path d="M12 1a4 4 0 0 1 4 4v6a4 4 0 0 1-8 0V5a4 4 0 0 1 4-4z"/><path d="M19 11a7 7 0 0 1-14 0"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        <input style="border:none;background:none;font-family:var(--font);font-size:13px;color:var(--dark-text);outline:none;flex:1;" placeholder="or type your day…"/>
+      </div>
+      <!-- Radiating mic send button -->
+      <div style="position:relative; display:flex; align-items:center; justify-content:center; width:44px; height:44px;" onclick="startRecording()">
+        <div id="mic-pulse-outer" style="position:absolute; width:44px; height:44px; border-radius:50%; border:1.5px solid rgba(232,113,90,0.35); animation:pulse-ring 2s ease-out infinite;"></div>
+        <div id="mic-pulse-inner" style="position:absolute; width:44px; height:44px; border-radius:50%; border:1.5px solid rgba(232,113,90,0.2); animation:pulse-ring 2s ease-out 0.6s infinite;"></div>
+        <button id="mic-btn-main"
+          style="width:44px; height:44px; border-radius:50%; background:rgba(30,20,15,0.85); border:none; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 4px 16px rgba(0,0,0,0.2); position:relative; z-index:2; transition:background 0.3s ease;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round">
+            <path d="M12 1a4 4 0 0 1 4 4v6a4 4 0 0 1-8 0V5a4 4 0 0 1 4-4z"/>
+            <path d="M19 11a7 7 0 0 1-14 0"/>
+            <line x1="12" y1="19" x2="12" y2="23"/>
+            <line x1="8" y1="23" x2="16" y2="23"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     4 · SCHEDULE CONFIRM
+     Only meaningful alarms — wake, snooze buffer, deadlines
+═══════════════════════════════════════ -->
+<div class="screen bg-cool" id="screen-confirm">
+  <div class="status-bar">
+    <button onclick="goScreen('voice', document.querySelectorAll('.nav-btn')[2])" style="background:none;border:none;cursor:pointer;display:flex;align-items:center;gap:4px;color:var(--dark-text);font-family:var(--font);font-size:13px;opacity:0.65;">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="10 16 4 10 10 4"/></svg>
+    </button>
+    <span style="font-size:12px; color:var(--soft-text);">review</span>
+    <div style="width:32px;"></div>
+  </div>
+
+  <div style="padding:18px 24px 28px; display:flex; flex-direction:column; gap:16px; flex:1;">
+    <div>
+      <p style="font-size:10px; color:var(--soft-text); letter-spacing:2px; text-transform:uppercase; font-weight:500; margin-bottom:5px;">Tomorrow</p>
+      <h2 style="font-size:20px; font-weight:400; color:var(--dark-text); font-family:'Lora', serif;">Here's what I'll set</h2>
+    </div>
+
+    <!-- Confirm list — only meaningful alarms -->
+    <div class="glass-card" style="padding:6px 18px; flex:1;">
+
+      <div class="confirm-row">
+        <span class="confirm-time">7:00</span>
+        <div style="display:flex;align-items:center;gap:6px;flex:1;padding:0 8px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+          <span class="confirm-task">Wake up</span>
+        </div>
+        <span class="confirm-badge habit">daily</span>
+      </div>
+
+      <div class="confirm-row">
+        <span class="confirm-time">7:15</span>
+        <div style="display:flex;align-items:center;gap:6px;flex:1;padding:0 8px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+          <span class="confirm-task">Wake up (you usually snooze once)</span>
+        </div>
+        <span class="confirm-badge">learned</span>
+      </div>
+
+      <div class="confirm-row">
+        <span class="confirm-time">8:30</span>
+        <div style="display:flex;align-items:center;gap:6px;flex:1;padding:0 8px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+          <span class="confirm-task">Medicine</span>
+        </div>
+        <span class="confirm-badge habit">daily</span>
+      </div>
+
+      <div class="confirm-row">
+        <span class="confirm-time">8:20</span>
+        <div style="display:flex;align-items:center;gap:6px;flex:1;padding:0 8px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+          <span class="confirm-task">Leave for college</span>
+        </div>
+        <span class="confirm-badge">from you</span>
+      </div>
+
+      <div class="confirm-row">
+        <span class="confirm-time">11:45</span>
+        <div style="display:flex;align-items:center;gap:6px;flex:1;padding:0 8px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span class="confirm-task">Submission reminder</span>
+        </div>
+        <span class="confirm-badge">from you</span>
+      </div>
+    </div>
+
+    <button class="cta-btn" onclick="goScreen('alarms', document.querySelectorAll('.nav-btn')[4])">Set these alarms</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     5 · ALARMS LIST
+═══════════════════════════════════════ -->
+<div class="screen bg-cool" id="screen-alarms">
+  <div class="status-bar">
+    <span style="font-size:13px; font-weight:500; color:var(--dark-text);">9:41</span>
+    <div style="display:flex;gap:5px;align-items:center;">
+      <svg width="16" height="11" viewBox="0 0 16 11" fill="rgba(45,31,26,0.55)"><rect x="0" y="7" width="3" height="4" rx="0.5"/><rect x="4.5" y="4.5" width="3" height="6.5" rx="0.5"/><rect x="9" y="2" width="3" height="9" rx="0.5"/><rect x="13.5" y="0" width="2.5" height="11" rx="0.5"/></svg>
+    </div>
+  </div>
+
+  <div style="padding:16px 24px 28px; flex:1; display:flex; flex-direction:column; gap:16px; overflow:hidden;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h2 style="font-size:20px; font-weight:500; color:var(--dark-text);">Alarms</h2>
+      <!-- + goes to voice screen -->
+      <button onclick="goScreen('voice', document.querySelectorAll('.nav-btn')[2])"
+        style="width:34px; height:34px; background:rgba(30,20,15,0.8); border:none; border-radius:11px; cursor:pointer; display:flex;align-items:center;justify-content:center;">
+        <svg width="14" height="14" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><line x1="7" y1="1" x2="7" y2="13"/><line x1="1" y1="7" x2="13" y2="7"/></svg>
+      </button>
+    </div>
+
+    <!-- Static daily -->
+    <div>
+      <p class="section-label">Daily · always on</p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+
+        <div class="glass-card-dark" style="padding:0;" onclick="goScreen('ringing', document.querySelectorAll('.nav-btn')[5])">
+          <div class="alarm-row">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+              <div><div class="alarm-time">7:00</div><div class="alarm-label">Wake up</div></div>
+            </div>
+            <div class="toggle on" onclick="event.stopPropagation(); this.classList.toggle('on'); this.classList.toggle('off');"></div>
+          </div>
+        </div>
+
+        <div class="glass-card-dark" style="padding:0;">
+          <div class="alarm-row">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8" r="3"/><path d="M9 21v-1a3 3 0 0 1 6 0v1"/><path d="M5 12c0-2 1-3 7-3s7 1 7 3"/></svg>
+              <div><div class="alarm-time">7:15</div><div class="alarm-label">Wake up again · you snooze</div></div>
+            </div>
+            <div class="toggle on" onclick="event.stopPropagation(); this.classList.toggle('on'); this.classList.toggle('off');"></div>
+          </div>
+        </div>
+
+        <div class="glass-card-dark" style="padding:0;">
+          <div class="alarm-row">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg>
+              <div><div class="alarm-time">8:30</div><div class="alarm-label">Medicine</div></div>
+            </div>
+            <div class="toggle on" onclick="event.stopPropagation(); this.classList.toggle('on'); this.classList.toggle('off');"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- From today's chat -->
+    <div>
+      <p class="section-label">Today · from your chat</p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+
+        <div class="glass-card-dark" style="padding:0;">
+          <div class="alarm-row">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+              <div><div class="alarm-time">8:20</div><div class="alarm-label">Leave for college</div></div>
+            </div>
+            <div class="toggle on" onclick="event.stopPropagation(); this.classList.toggle('on'); this.classList.toggle('off');"></div>
+          </div>
+        </div>
+
+        <div class="glass-card-dark" style="padding:0;">
+          <div class="alarm-row">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <div><div class="alarm-time">11:45</div><div class="alarm-label">Submission reminder</div></div>
+            </div>
+            <div class="toggle on" onclick="event.stopPropagation(); this.classList.toggle('on'); this.classList.toggle('off');"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     6 · ALARM RINGING
+     Same orb as onboarding, no play icon, bg-main gradient
+═══════════════════════════════════════ -->
+<div class="screen bg-main" id="screen-ringing">
+  <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:52px 32px 44px;">
+
+    <!-- Big time -->
+    <div style="text-align:center;">
+      <p style="font-size:80px; font-weight:200; color:var(--dark-text); letter-spacing:-6px; line-height:1;">7:00</p>
+      <p style="font-size:13px; color:var(--soft-text); margin-top:6px;">Thursday, 22 May</p>
+    </div>
+
+    <!-- Same orb as onboarding with pulse rings — no play button inside -->
+    <div style="position:relative; display:flex; align-items:center; justify-content:center; width:200px; height:200px;">
+      <div style="position:absolute; width:200px; height:200px; border-radius:50%; border:1.5px solid rgba(245,166,138,0.38); animation:pulse-ring 2.4s ease-out infinite;"></div>
+      <div style="position:absolute; width:200px; height:200px; border-radius:50%; border:1.5px solid rgba(232,160,180,0.32); animation:pulse-ring 2.4s ease-out 0.8s infinite;"></div>
+      <div style="position:absolute; width:200px; height:200px; border-radius:50%; border:1.5px solid rgba(196,168,216,0.28); animation:pulse-ring 2.4s ease-out 1.6s infinite;"></div>
+      <!-- Radial line rings -->
+      <svg style="position:absolute;" width="165" height="165" viewBox="0 0 165 165">
+        <circle cx="82.5" cy="82.5" r="78" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="0.7"/>
+        <circle cx="82.5" cy="82.5" r="69" fill="none" stroke="rgba(255,255,255,0.17)" stroke-width="0.7"/>
+        <circle cx="82.5" cy="82.5" r="60" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="0.6"/>
+      </svg>
+      <!-- Same orb gradient as onboarding — no play icon inside -->
+      <div style="width:118px; height:118px; border-radius:50%; overflow:hidden; animation:float-gentle 4s ease-in-out infinite; box-shadow:0 10px 48px rgba(232,160,180,0.5), inset 0 -6px 20px rgba(196,168,216,0.4);">
+        <svg width="118" height="118" viewBox="0 0 100 100">
+          <defs>
+            <radialGradient id="orbRing" cx="32%" cy="28%" r="75%">
+              <stop offset="0%" stop-color="#FDE8DC"/>
+              <stop offset="28%" stop-color="#F5B8A0"/>
+              <stop offset="58%" stop-color="#E8A0B4"/>
+              <stop offset="100%" stop-color="#C4A8D8"/>
+            </radialGradient>
+          </defs>
+          <circle cx="50" cy="50" r="50" fill="url(#orbRing)"/>
+          <ellipse cx="34" cy="26" rx="16" ry="14" fill="rgba(255,240,235,0.55)" transform="rotate(-15,34,26)"/>
+          <ellipse cx="65" cy="33" rx="9" ry="8" fill="rgba(255,245,240,0.4)"/>
+          <ellipse cx="38" cy="62" rx="11" ry="9" fill="rgba(232,113,90,0.18)"/>
+          <circle cx="62" cy="65" r="4.5" fill="rgba(180,80,60,0.24)"/>
+          <circle cx="26" cy="50" r="6" fill="rgba(255,255,255,0.2)"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Task + actions -->
+    <div style="width:100%; display:flex; flex-direction:column; gap:18px;">
+      <div class="glass-card" style="padding:16px; text-align:center;">
+        <p style="font-size:10px; color:var(--soft-text); letter-spacing:1.5px; text-transform:uppercase; margin-bottom:5px;">Time to</p>
+        <div style="display:flex; align-items:center; justify-content:center; gap:10px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--dark-text)" stroke-width="1.6" stroke-linecap="round">
+            <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>
+          </svg>
+          <p style="font-size:21px; font-weight:500; color:var(--dark-text);">Wake up</p>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <button class="cta-btn ghost" style="padding:13px; font-size:14px;" onclick="goScreen('home', document.querySelectorAll('.nav-btn')[1])">Snooze 15 min</button>
+        <button class="cta-btn" style="padding:13px; font-size:14px;" onclick="goScreen('home', document.querySelectorAll('.nav-btn')[1])">Dismiss</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     7 · MEMORY
+═══════════════════════════════════════ -->
+<div class="screen bg-cool" id="screen-memory">
+  <div class="status-bar">
+    <span style="font-size:13px; font-weight:500; color:var(--dark-text);">9:41</span>
+    <svg width="16" height="11" viewBox="0 0 16 11" fill="rgba(45,31,26,0.55)"><rect x="0" y="7" width="3" height="4" rx="0.5"/><rect x="4.5" y="4.5" width="3" height="6.5" rx="0.5"/><rect x="9" y="2" width="3" height="9" rx="0.5"/><rect x="13.5" y="0" width="2.5" height="11" rx="0.5"/></svg>
+  </div>
+  <div style="padding:18px 24px 28px; flex:1; display:flex; flex-direction:column; gap:16px; overflow:hidden;">
+    <div>
+      <p style="font-size:10px; color:var(--soft-text); letter-spacing:2px; text-transform:uppercase; font-weight:500; margin-bottom:4px;">Pebble's brain</p>
+      <h2 style="font-size:20px; font-weight:400; color:var(--dark-text); font-family:'Lora',serif;">What I know about you</h2>
+      <p style="font-size:12px; color:var(--soft-text); margin-top:4px;">Used for timing — not alarm triggers</p>
+    </div>
+    <div>
+      <p class="section-label">Learned habits (timing only)</p>
+      <div class="memory-tag"><div><div style="font-size:13px; font-weight:500; color:var(--dark-text);">Morning bath</div><div style="font-size:11px; color:var(--soft-text);">avg · 8 sessions</div></div><div class="memory-tag-pill">18 min</div></div>
+      <div class="memory-tag"><div><div style="font-size:13px; font-weight:500; color:var(--dark-text);">Cook breakfast</div><div style="font-size:11px; color:var(--soft-text);">avg · 12 sessions</div></div><div class="memory-tag-pill">22 min</div></div>
+      <div class="memory-tag"><div><div style="font-size:13px; font-weight:500; color:var(--dark-text);">Commute to college</div><div style="font-size:11px; color:var(--soft-text);">avg · 6 sessions</div></div><div class="memory-tag-pill">34 min</div></div>
+      <div class="memory-tag"><div><div style="font-size:13px; font-weight:500; color:var(--dark-text);">You usually snooze once</div><div style="font-size:11px; color:var(--soft-text);">noticed · 10 of 14 days</div></div><div class="memory-tag-pill" style="background:rgba(232,113,90,0.12); color:#B54E39;">+15 min</div></div>
+    </div>
+    <div>
+      <p class="section-label">Fixed alarms</p>
+      <div class="memory-tag"><div><div style="font-size:13px; font-weight:500; color:var(--dark-text);">Wake up</div><div style="font-size:11px; color:var(--soft-text);">static · daily</div></div><div class="memory-tag-pill" style="background:rgba(196,168,216,0.22); color:#6B4E8A;">7:00 AM</div></div>
+      <div class="memory-tag"><div><div style="font-size:13px; font-weight:500; color:var(--dark-text);">Medicine</div><div style="font-size:11px; color:var(--soft-text);">static · daily</div></div><div class="memory-tag-pill" style="background:rgba(196,168,216,0.22); color:#6B4E8A;">8:30 AM</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     8 · SETTINGS
+═══════════════════════════════════════ -->
+<div class="screen bg-main" id="screen-settings">
+  <div class="status-bar">
+    <span style="font-size:13px; font-weight:500; color:var(--dark-text);">9:41</span>
+    <svg width="16" height="11" viewBox="0 0 16 11" fill="rgba(45,31,26,0.55)"><rect x="0" y="7" width="3" height="4" rx="0.5"/><rect x="4.5" y="4.5" width="3" height="6.5" rx="0.5"/><rect x="9" y="2" width="3" height="9" rx="0.5"/><rect x="13.5" y="0" width="2.5" height="11" rx="0.5"/></svg>
+  </div>
+  <div style="padding:18px 24px 28px; flex:1; display:flex; flex-direction:column; gap:18px; overflow:hidden;">
+    <h2 style="font-size:20px; font-weight:500; color:var(--dark-text);">Settings</h2>
+    <div class="glass-card" style="padding:16px; display:flex; align-items:center; gap:14px;">
+      <div style="width:44px;height:44px; border-radius:50%; background:linear-gradient(135deg,#F5A68A,#C4A8D8); display:flex;align-items:center;justify-content:center; font-weight:600; color:white; font-size:17px; flex-shrink:0;">M</div>
+      <div><p style="font-size:15px; font-weight:600; color:var(--dark-text);">Mehuli</p><p style="font-size:11px; color:var(--soft-text);">12 days with Pebble</p></div>
+    </div>
+    <div class="glass-card-dark" style="padding:4px 18px;">
+      <div class="settings-row"><span class="settings-row-label">Default wake time</span><span class="settings-row-value" style="color:#B54E39;">7:00 AM</span></div>
+      <div class="settings-row"><span class="settings-row-label">Snooze buffer</span><span class="settings-row-value">15 min</span></div>
+      <div class="settings-row"><span class="settings-row-label">Alarm tone</span><span class="settings-row-value">Soft chime</span></div>
+      <div class="settings-row"><span class="settings-row-label">Skip routine reminders</span><div class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off');"></div></div>
+      <div class="settings-row"><span class="settings-row-label">Evening check-ins</span><div class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off');"></div></div>
+    </div>
+    <div class="glass-card-dark" style="padding:4px 18px;">
+      <div class="settings-row" style="cursor:pointer;"><span class="settings-row-label">View memory</span><svg width="14" height="14" fill="none" stroke="var(--soft-text)" stroke-width="1.8" stroke-linecap="round" onclick="goScreen('memory',document.querySelectorAll('.nav-btn')[6])"><polyline points="5 3 11 9 5 15"/></svg></div>
+      <div class="settings-row" style="cursor:pointer;"><span class="settings-row-label">Clear task memory</span><svg width="14" height="14" fill="none" stroke="var(--soft-text)" stroke-width="1.8" stroke-linecap="round"><polyline points="5 3 11 9 5 15"/></svg></div>
+      <div class="settings-row" style="cursor:pointer;"><span class="settings-row-label" style="color:#B54E39;">Reset everything</span><svg width="14" height="14" fill="none" stroke="#B54E39" stroke-width="1.8" stroke-linecap="round"><polyline points="5 3 11 9 5 15"/></svg></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /phone-shell -->
+
+<div style="margin-top:16px; text-align:center;">
+  <p id="screen-label" style="font-size:10px; color:rgba(255,255,255,0.22); letter-spacing:1px;">Screen 1 · Onboarding</p>
+</div>
+
+<script src="js/app.js" defer></script>
+</body>
+</html>
