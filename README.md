@@ -6,12 +6,23 @@ Interactive prototype for **Pebble**, a conversational alarm app. Eight phone sc
 
 ```
 pebble-app/
-├── index.html      # App markup and screen content
-├── css/main.css    # Styles
-├── js/app.js       # Screen navigation, voice demo, time-aware greeting
-├── package.json    # Local preview scripts
-├── netlify.toml    # Netlify static deploy
-└── vercel.json     # Vercel static deploy
+├── index.html          # Semantic markup (no inline styles or scripts)
+├── css/
+│   ├── tokens.css      # Design tokens (colors, fonts, sizes)
+│   ├── base.css        # Reset, page chrome, prototype nav
+│   ├── components.css  # UI components (cards, buttons, alarms, modal)
+│   ├── layout.css      # Screen layouts, orb, voice panels
+│   └── main.css        # Entry point (imports all stylesheets)
+├── js/
+│   ├── main.js         # App bootstrap
+│   ├── config.js       # Screen map and demo copy
+│   ├── navigation.js   # Screen switching
+│   ├── greeting.js     # Time-aware home greeting
+│   ├── voice.js        # Voice / recording demo flow
+│   └── ui.js           # Event delegation (clicks, toggles, modal)
+├── package.json
+├── netlify.toml
+└── vercel.json
 ```
 
 ## Local preview
@@ -22,7 +33,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-Or serve the folder with any static server, for example:
+Or serve the folder with any static server:
 
 ```bash
 python3 -m http.server 3000
@@ -30,10 +41,10 @@ python3 -m http.server 3000
 
 ## Deploy
 
-**Netlify:** Connect the repo and deploy with publish directory `.` (default from `netlify.toml`).
+**Netlify:** Connect the repo; publish directory `.` (see `netlify.toml`).
 
-**Vercel:** Import the project; output directory is `.` (see `vercel.json`).
+**Vercel:** Import the project; output directory `.` (see `vercel.json`).
 
-**GitHub Pages:** Enable Pages for the repo root, or copy `index.html`, `css/`, and `js/` to `docs/`.
+**GitHub Pages:** Enable Pages for the repo root, or publish `index.html`, `css/`, and `js/`.
 
-No build step is required — static HTML, CSS, and JavaScript only.
+No build step — static HTML, CSS (ES modules), and JavaScript only.

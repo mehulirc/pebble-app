@@ -1,0 +1,14 @@
+:root {
+  --dark-text: #2D1F1A;
+  --mid-text: #6B4E43;
+  --soft-text: rgba(45, 31, 26, 0.5);
+  --font: 'DM Sans', sans-serif;
+  --font-serif: 'Lora', serif;
+  --accent: #E8715A;
+  --accent-dark: #C05A47;
+  --accent-text: #B54E39;
+  --habit-purple: #6B4E8A;
+  --btn-dark: rgba(30, 20, 15, 0.85);
+  --phone-width: 320px;
+  --phone-height: 680px;
+}
