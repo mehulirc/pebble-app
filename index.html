@@ -6,13 +6,13 @@
   <title>Pebble – Conversational Alarm App</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Lora:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/main.css?v=3">
 </head>
 <body>
 
 <header class="page-header">
   <h1>Pebble</h1>
-  <p>interactive prototype · all 8 screens</p>
+  <p>interactive prototype · all 9 screens</p>
 </header>
 
 <nav class="screen-nav" aria-label="Prototype screens">
@@ -23,7 +23,8 @@
   <button type="button" class="nav-btn" data-screen="alarms">5 · Alarms</button>
   <button type="button" class="nav-btn" data-screen="ringing">6 · Ringing</button>
   <button type="button" class="nav-btn" data-screen="memory">7 · Memory</button>
-  <button type="button" class="nav-btn" data-screen="settings">8 · Settings</button>
+  <button type="button" class="nav-btn" data-screen="history">8 · History</button>
+  <button type="button" class="nav-btn" data-screen="settings">9 · Settings</button>
 </nav>
 
 <div class="phone-shell">
@@ -50,21 +51,23 @@
             <circle cx="85" cy="85" r="51" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="0.6"/>
           </svg>
           <div class="orb-blob">
+            <!-- FIX: warm peach-to-rose gradient matching the reference -->
             <svg width="100" height="100" viewBox="0 0 100 100" aria-hidden="true">
               <defs>
                 <radialGradient id="orbG1" cx="32%" cy="28%" r="75%">
-                  <stop offset="0%" stop-color="#FDE8DC"/>
-                  <stop offset="28%" stop-color="#F5B8A0"/>
-                  <stop offset="58%" stop-color="#E8A0B4"/>
-                  <stop offset="100%" stop-color="#C4A8D8"/>
+                  <stop offset="0%"   stop-color="#FDE8DC"/>
+                  <stop offset="25%"  stop-color="#F5A882"/>
+                  <stop offset="55%"  stop-color="#E8896E"/>
+                  <stop offset="80%"  stop-color="#D9A0C0"/>
+                  <stop offset="100%" stop-color="#B89AC8"/>
                 </radialGradient>
               </defs>
               <circle cx="50" cy="50" r="50" fill="url(#orbG1)"/>
-              <ellipse cx="34" cy="26" rx="16" ry="14" fill="rgba(255,240,235,0.55)" transform="rotate(-15,34,26)"/>
-              <ellipse cx="65" cy="33" rx="9" ry="8" fill="rgba(255,245,240,0.4)"/>
-              <ellipse cx="38" cy="62" rx="11" ry="9" fill="rgba(232,113,90,0.18)"/>
-              <circle cx="62" cy="65" r="4.5" fill="rgba(180,80,60,0.24)"/>
-              <circle cx="26" cy="50" r="6" fill="rgba(255,255,255,0.2)"/>
+              <ellipse cx="34" cy="26" rx="18" ry="15" fill="rgba(255,235,225,0.65)" transform="rotate(-15,34,26)"/>
+              <ellipse cx="66" cy="32" rx="10" ry="9"  fill="rgba(255,245,238,0.45)"/>
+              <ellipse cx="38" cy="64" rx="12" ry="10" fill="rgba(220,90,60,0.13)"/>
+              <circle  cx="63" cy="66" r="5"           fill="rgba(160,60,40,0.2)"/>
+              <circle  cx="25" cy="50" r="7"           fill="rgba(255,255,255,0.18)"/>
             </svg>
           </div>
         </div>
@@ -77,11 +80,11 @@
       <div class="stack-col stack-col--gap-12">
         <div>
           <p class="field-label">What should I call you?</p>
-          <input class="soft-input" placeholder="Your name" value="Mehuli">
+          <input id="onboarding-name" class="soft-input" placeholder="Your name" value="Mehuli">
         </div>
         <div>
           <p class="field-label">Usual wake time?</p>
-          <input class="soft-input" placeholder="e.g. 7:00 AM" value="7:00 AM">
+          <input id="onboarding-waketime" class="soft-input" placeholder="e.g. 7:00 AM" value="7:00 AM">
         </div>
       </div>
 
@@ -91,12 +94,12 @@
           <div class="pdot"></div>
           <div class="pdot"></div>
         </div>
-        <button type="button" class="cta-btn" data-screen="home" data-nav-index="1">Let's begin →</button>
+        <button type="button" class="cta-btn" data-screen="home" data-nav-index="1" data-action="save-onboarding">Let's begin →</button>
       </div>
     </div>
   </section>
 
-  <!-- 2 · HOME -->
+  <!-- 2 · HOME — calendar icon only, no gear -->
   <section class="screen bg-main" id="screen-home" aria-label="Home">
     <div class="status-bar">
       <span id="home-time" class="status-time">9:41</span>
@@ -110,21 +113,16 @@
     <div class="screen-body screen-body--default">
       <div class="screen-header-row">
         <div>
-          <p class="text-greeting">Hey Mehuli,</p>
-          <p class="text-streak">It's your 12th day</p>
+          <p id="home-greeting-user" class="text-greeting">Hey Mehuli,</p>
+          <p id="home-streak" class="text-streak">It's your 12th day</p>
         </div>
+        <!-- FIX: only calendar icon, gear removed -->
         <div class="screen-header-actions">
           <button type="button" class="btn-icon btn-calendar" data-action="calendar-open" aria-label="Open calendar">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(45,31,26,0.7)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="4" width="18" height="18" rx="2"/>
               <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
               <line x1="3" y1="10" x2="21" y2="10"/>
-            </svg>
-          </button>
-          <button type="button" class="btn-icon btn-calendar" data-screen="settings" data-nav-index="7" aria-label="Open settings">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(45,31,26,0.7)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
             </svg>
           </button>
         </div>
@@ -146,16 +144,16 @@
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
           </svg>
           <p class="text-caption text-caption--mb">Next alarm</p>
-          <p class="text-card-value">7:00</p>
-          <p class="text-card-micro">Wake up</p>
+          <p id="home-next-alarm-time" class="text-card-value">7:00</p>
+          <p id="home-next-alarm-label" class="text-card-micro">Wake up</p>
         </div>
         <div class="glass-card glass-card--compact" data-screen="alarms" data-nav-index="4" role="button" tabindex="0">
           <svg class="icon--card" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(45,31,26,0.55)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
             <circle cx="12" cy="12" r="9"/><path d="M12 8v4l2 2"/>
           </svg>
           <p class="text-caption text-caption--mb">Reminder</p>
-          <p class="text-card-value">8:30</p>
-          <p class="text-card-micro">Medicine</p>
+          <p id="home-next-reminder-time" class="text-card-value">8:30</p>
+          <p id="home-next-reminder-label" class="text-card-micro">Medicine</p>
         </div>
       </div>
     </div>
@@ -181,7 +179,7 @@
         </div>
         <div class="calendar-alarms">
           <p class="calendar-alarms__title">Today's alarms</p>
-          <div class="calendar-alarms__list">
+          <div id="calendar-alarms-list" class="calendar-alarms__list">
             <div class="calendar-alarm-row"><span>Wake up</span><span class="text-accent-value">7:00</span></div>
             <div class="calendar-alarm-row"><span>Medicine</span><span class="text-accent-value">8:30</span></div>
             <div class="calendar-alarm-row"><span>Leave for college</span><span class="text-accent-value">8:20</span></div>
@@ -212,7 +210,7 @@
           <div id="ring2" class="orb-ring orb-ring--160"></div>
           <svg class="orb-rings-svg--voice" width="160" height="160" viewBox="0 0 160 160" aria-hidden="true">
             <circle cx="80" cy="80" r="75" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="0.7"/>
-            <circle cx="80" cy="80" r="66" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="0.7"/>
+            <circle cx="80" cy="80" r="66" fill="none" stroke="rgba(255,255,255,0.2)"  stroke-width="0.7"/>
             <circle cx="80" cy="80" r="57" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.6"/>
             <circle cx="80" cy="80" r="48" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="0.6"/>
           </svg>
@@ -220,22 +218,27 @@
             <svg width="100" height="100" viewBox="0 0 100 100" aria-hidden="true">
               <defs>
                 <radialGradient id="orbG3" cx="32%" cy="28%" r="75%">
-                  <stop offset="0%" stop-color="#FDE8DC"/>
-                  <stop offset="28%" stop-color="#F5B8A0"/>
-                  <stop offset="58%" stop-color="#E8A0B4"/>
-                  <stop offset="100%" stop-color="#C4A8D8"/>
+                  <stop offset="0%"   stop-color="#FDE8DC"/>
+                  <stop offset="25%"  stop-color="#F5A882"/>
+                  <stop offset="55%"  stop-color="#E8896E"/>
+                  <stop offset="80%"  stop-color="#D9A0C0"/>
+                  <stop offset="100%" stop-color="#B89AC8"/>
                 </radialGradient>
               </defs>
               <circle cx="50" cy="50" r="50" fill="url(#orbG3)"/>
-              <ellipse cx="34" cy="26" rx="16" ry="14" fill="rgba(255,240,235,0.55)" transform="rotate(-15,34,26)"/>
-              <ellipse cx="65" cy="33" rx="9" ry="8" fill="rgba(255,245,240,0.4)"/>
-              <ellipse cx="38" cy="62" rx="11" ry="9" fill="rgba(232,113,90,0.18)"/>
-              <circle cx="62" cy="65" r="4.5" fill="rgba(180,80,60,0.24)"/>
-              <circle cx="26" cy="50" r="6" fill="rgba(255,255,255,0.2)"/>
+              <ellipse cx="34" cy="26" rx="18" ry="15" fill="rgba(255,235,225,0.65)" transform="rotate(-15,34,26)"/>
+              <ellipse cx="66" cy="32" rx="10" ry="9"  fill="rgba(255,245,238,0.45)"/>
+              <ellipse cx="38" cy="64" rx="12" ry="10" fill="rgba(220,90,60,0.13)"/>
+              <circle  cx="63" cy="66" r="5"           fill="rgba(160,60,40,0.2)"/>
+              <circle  cx="25" cy="50" r="7"           fill="rgba(255,255,255,0.18)"/>
             </svg>
           </div>
         </div>
         <p class="text-hint">tap the orb to speak</p>
+        <div id="voice-captured-card" class="captured-bubble" style="display:none;">
+          <span class="captured-tag">Plan noted</span>
+          <p id="voice-captured-text" class="captured-text"></p>
+        </div>
       </div>
 
       <div id="voice-recording" class="voice-panel voice-panel--recording">
@@ -260,7 +263,10 @@
       <div id="voice-text-bar" class="voice-input-bar">
         <div class="voice-input-pill">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(45,31,26,0.4)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 1a4 4 0 0 1 4 4v6a4 4 0 0 1-8 0V5a4 4 0 0 1 4-4z"/><path d="M19 11a7 7 0 0 1-14 0"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-          <input class="voice-input-field" placeholder="or type your day…">
+          <textarea id="voice-input-field" class="voice-input-field" rows="1" placeholder="or type your day…"></textarea>
+          <button type="button" id="voice-submit-btn" class="btn-send" data-action="submit-text" aria-label="Send plan">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
         </div>
         <div class="mic-wrap" data-action="start-recording" role="button" tabindex="0" aria-label="Record">
           <div id="mic-pulse-outer" class="mic-pulse"></div>
@@ -278,7 +284,7 @@
     </div>
   </section>
 
-  <!-- 4 · CONFIRM -->
+  <!-- 4 · CONFIRM — FIX: all 5 alarms shown + skipped section -->
   <section class="screen bg-cool" id="screen-confirm" aria-label="Confirm schedule">
     <div class="status-bar">
       <button type="button" class="btn-back" data-screen="voice" data-nav-index="2" aria-label="Back">
@@ -290,54 +296,18 @@
 
     <div class="screen-body screen-body--stacked">
       <div>
-        <p class="text-eyebrow">Tomorrow</p>
-        <h2 class="heading-lora-md">Here's what I'll set</h2>
+        <p id="confirm-eyebrow" class="text-eyebrow">Your plan</p>
+        <h2 class="heading-lora-md">Here's what I found</h2>
+        <p class="text-subtle text-subtle--spaced" style="font-size:11px;">Review and confirm before saving.</p>
       </div>
 
       <div class="glass-card glass-card--confirm">
-        <div class="confirm-row">
-          <span class="confirm-time">7:00</span>
-          <div class="confirm-task-row">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-            <span class="confirm-task">Wake up</span>
-          </div>
-          <span class="confirm-badge habit">daily</span>
-        </div>
-        <div class="confirm-row">
-          <span class="confirm-time">7:15</span>
-          <div class="confirm-task-row">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-            <span class="confirm-task">Wake up (you usually snooze once)</span>
-          </div>
-          <span class="confirm-badge">learned</span>
-        </div>
-        <div class="confirm-row">
-          <span class="confirm-time">8:30</span>
-          <div class="confirm-task-row">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-            <span class="confirm-task">Medicine</span>
-          </div>
-          <span class="confirm-badge habit">daily</span>
-        </div>
-        <div class="confirm-row">
-          <span class="confirm-time">8:20</span>
-          <div class="confirm-task-row">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
-            <span class="confirm-task">Leave for college</span>
-          </div>
-          <span class="confirm-badge">from you</span>
-        </div>
-        <div class="confirm-row">
-          <span class="confirm-time">11:45</span>
-          <div class="confirm-task-row">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            <span class="confirm-task">Submission reminder</span>
-          </div>
-          <span class="confirm-badge">from you</span>
+        <div id="confirm-events-list">
+          <!-- Populated dynamically by renderConfirm() in render.js -->
         </div>
       </div>
 
-      <button type="button" class="cta-btn" data-screen="alarms" data-nav-index="4">Set these alarms</button>
+      <button type="button" class="cta-btn" data-action="confirm-alarms">Set these alarms</button>
     </div>
   </section>
 
@@ -360,7 +330,7 @@
 
       <div>
         <p class="section-label">Daily · always on</p>
-        <div class="stack-col stack-col--gap-8">
+        <div id="alarms-daily-list" class="stack-col stack-col--gap-8">
           <div class="glass-card-dark glass-card-dark--flush" data-screen="ringing" data-nav-index="5" role="button" tabindex="0">
             <div class="alarm-row">
               <div class="alarm-row__leading">
@@ -373,7 +343,7 @@
           <div class="glass-card-dark glass-card-dark--flush">
             <div class="alarm-row">
               <div class="alarm-row__leading">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M9 21v-1a3 3 0 0 1 6 0v1"/><path d="M5 12c0-2 1-3 7-3s7 1 7 3"/></svg>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--soft-text)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
                 <div><div class="alarm-time">7:15</div><div class="alarm-label">Wake up again · you snooze</div></div>
               </div>
               <div class="toggle on" data-action="toggle" role="switch" aria-checked="true"></div>
@@ -393,7 +363,7 @@
 
       <div>
         <p class="section-label">Today · from your chat</p>
-        <div class="stack-col stack-col--gap-8">
+        <div id="alarms-today-list" class="stack-col stack-col--gap-8">
           <div class="glass-card-dark glass-card-dark--flush">
             <div class="alarm-row">
               <div class="alarm-row__leading">
@@ -421,7 +391,7 @@
   <section class="screen bg-main" id="screen-ringing" aria-label="Alarm ringing">
     <div class="screen-body screen-body--ringing">
       <div class="stack-center">
-        <p class="ringing-time">7:00</p>
+        <p id="ringing-time" class="ringing-time">7:00</p>
         <p class="ringing-date">Thursday, 22 May</p>
       </div>
 
@@ -438,18 +408,19 @@
           <svg width="118" height="118" viewBox="0 0 100 100" aria-hidden="true">
             <defs>
               <radialGradient id="orbRing" cx="32%" cy="28%" r="75%">
-                <stop offset="0%" stop-color="#FDE8DC"/>
-                <stop offset="28%" stop-color="#F5B8A0"/>
-                <stop offset="58%" stop-color="#E8A0B4"/>
-                <stop offset="100%" stop-color="#C4A8D8"/>
+                <stop offset="0%"   stop-color="#FDE8DC"/>
+                <stop offset="25%"  stop-color="#F5A882"/>
+                <stop offset="55%"  stop-color="#E8896E"/>
+                <stop offset="80%"  stop-color="#D9A0C0"/>
+                <stop offset="100%" stop-color="#B89AC8"/>
               </radialGradient>
             </defs>
             <circle cx="50" cy="50" r="50" fill="url(#orbRing)"/>
-            <ellipse cx="34" cy="26" rx="16" ry="14" fill="rgba(255,240,235,0.55)" transform="rotate(-15,34,26)"/>
-            <ellipse cx="65" cy="33" rx="9" ry="8" fill="rgba(255,245,240,0.4)"/>
-            <ellipse cx="38" cy="62" rx="11" ry="9" fill="rgba(232,113,90,0.18)"/>
-            <circle cx="62" cy="65" r="4.5" fill="rgba(180,80,60,0.24)"/>
-            <circle cx="26" cy="50" r="6" fill="rgba(255,255,255,0.2)"/>
+            <ellipse cx="34" cy="26" rx="18" ry="15" fill="rgba(255,235,225,0.65)" transform="rotate(-15,34,26)"/>
+            <ellipse cx="66" cy="32" rx="10" ry="9"  fill="rgba(255,245,238,0.45)"/>
+            <ellipse cx="38" cy="64" rx="12" ry="10" fill="rgba(220,90,60,0.13)"/>
+            <circle  cx="63" cy="66" r="5"           fill="rgba(160,60,40,0.2)"/>
+            <circle  cx="25" cy="50" r="7"           fill="rgba(255,255,255,0.18)"/>
           </svg>
         </div>
       </div>
@@ -461,7 +432,7 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--dark-text)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
               <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>
             </svg>
-            <p class="ringing-task-title">Wake up</p>
+            <p id="ringing-task-title" class="ringing-task-title">Wake up</p>
           </div>
         </div>
         <div class="btn-grid-2">
@@ -475,8 +446,11 @@
   <!-- 7 · MEMORY -->
   <section class="screen bg-cool" id="screen-memory" aria-label="Memory">
     <div class="status-bar">
-      <span class="status-time">9:41</span>
-      <svg width="16" height="11" viewBox="0 0 16 11" fill="rgba(45,31,26,0.55)" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="0.5"/><rect x="4.5" y="4.5" width="3" height="6.5" rx="0.5"/><rect x="9" y="2" width="3" height="9" rx="0.5"/><rect x="13.5" y="0" width="2.5" height="11" rx="0.5"/></svg>
+      <button type="button" class="btn-back" data-screen="settings" data-nav-index="8" aria-label="Back to settings">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><polyline points="10 16 4 10 10 4"/></svg>
+      </button>
+      <span class="status-note">memory</span>
+      <div class="status-spacer" aria-hidden="true"></div>
     </div>
     <div class="screen-body screen-body--stacked">
       <div>
@@ -486,20 +460,117 @@
       </div>
       <div>
         <p class="section-label">Learned habits (timing only)</p>
-        <div class="memory-tag"><div><div class="memory-tag__title">Morning bath</div><div class="memory-tag__meta">avg · 8 sessions</div></div><div class="memory-tag-pill">18 min</div></div>
-        <div class="memory-tag"><div><div class="memory-tag__title">Cook breakfast</div><div class="memory-tag__meta">avg · 12 sessions</div></div><div class="memory-tag-pill">22 min</div></div>
-        <div class="memory-tag"><div><div class="memory-tag__title">Commute to college</div><div class="memory-tag__meta">avg · 6 sessions</div></div><div class="memory-tag-pill">34 min</div></div>
-        <div class="memory-tag"><div><div class="memory-tag__title">You usually snooze once</div><div class="memory-tag__meta">noticed · 10 of 14 days</div></div><div class="memory-tag-pill memory-tag-pill--snooze">+15 min</div></div>
+        <div id="memory-habits-list">
+          <div class="memory-tag"><div><div class="memory-tag__title">Morning bath</div><div class="memory-tag__meta">avg · 8 sessions</div></div><div class="memory-tag-pill">18 min</div></div>
+          <div class="memory-tag"><div><div class="memory-tag__title">Cook breakfast</div><div class="memory-tag__meta">avg · 12 sessions</div></div><div class="memory-tag-pill">22 min</div></div>
+          <div class="memory-tag"><div><div class="memory-tag__title">Commute to college</div><div class="memory-tag__meta">avg · 6 sessions</div></div><div class="memory-tag-pill">34 min</div></div>
+          <div class="memory-tag"><div><div class="memory-tag__title">You usually snooze once</div><div class="memory-tag__meta">noticed · 10 of 14 days</div></div><div class="memory-tag-pill memory-tag-pill--snooze">+15 min</div></div>
+        </div>
       </div>
       <div>
         <p class="section-label">Fixed alarms</p>
-        <div class="memory-tag"><div><div class="memory-tag__title">Wake up</div><div class="memory-tag__meta">static · daily</div></div><div class="memory-tag-pill memory-tag-pill--alarm">7:00 AM</div></div>
-        <div class="memory-tag"><div><div class="memory-tag__title">Medicine</div><div class="memory-tag__meta">static · daily</div></div><div class="memory-tag-pill memory-tag-pill--alarm">8:30 AM</div></div>
+        <div id="memory-fixed-list">
+          <div class="memory-tag"><div><div class="memory-tag__title">Wake up</div><div class="memory-tag__meta">static · daily</div></div><div class="memory-tag-pill memory-tag-pill--alarm">7:00 AM</div></div>
+          <div class="memory-tag"><div><div class="memory-tag__title">Medicine</div><div class="memory-tag__meta">static · daily</div></div><div class="memory-tag-pill memory-tag-pill--alarm">8:30 AM</div></div>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- 8 · SETTINGS -->
+  <!-- 8 · HISTORY (NEW) -->
+  <section class="screen bg-cool" id="screen-history" aria-label="History">
+    <div class="status-bar">
+      <button type="button" class="btn-back" data-screen="home" data-nav-index="1" aria-label="Back to home">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><polyline points="10 16 4 10 10 4"/></svg>
+      </button>
+      <span class="status-note">history</span>
+      <div class="status-spacer" aria-hidden="true"></div>
+    </div>
+    <div class="screen-body screen-body--history">
+      <div>
+        <p class="text-eyebrow text-eyebrow--tight">Past sessions</p>
+        <h2 class="heading-lora-md">Your conversations</h2>
+      </div>
+
+      <div id="history-sessions-list">
+        <!-- Session: Today -->
+        <div class="history-session" data-action="history-expand" aria-expanded="false">
+          <div class="history-session__header">
+            <div class="history-session__meta">
+              <span class="history-session__date">Today, 22 May</span>
+              <span class="history-dot">·</span>
+              <span class="history-session__count">5 alarms set</span>
+            </div>
+            <svg class="history-chevron" width="14" height="14" fill="none" stroke="var(--soft-text)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><polyline points="3 5 7 9 11 5"/></svg>
+          </div>
+          <p class="history-session__transcript">"okay tomorrow I need to reach college by 9 and I have a submission at 12"</p>
+          <div class="history-session__alarms">
+            <div class="history-alarm-row"><span>7:00</span><span>Wake up</span><span class="confirm-badge habit">daily</span></div>
+            <div class="history-alarm-row"><span>7:15</span><span>Wake up again</span><span class="confirm-badge">learned</span></div>
+            <div class="history-alarm-row"><span>8:20</span><span>Leave for college</span><span class="confirm-badge">from you</span></div>
+            <div class="history-alarm-row"><span>11:45</span><span>Submission reminder</span><span class="confirm-badge">from you</span></div>
+            <div class="history-alarm-row"><span>8:30</span><span>Medicine</span><span class="confirm-badge habit">daily</span></div>
+          </div>
+        </div>
+
+        <!-- Session: Yesterday -->
+        <div class="history-session" data-action="history-expand" aria-expanded="false">
+          <div class="history-session__header">
+            <div class="history-session__meta">
+              <span class="history-session__date">Yesterday, 21 May</span>
+              <span class="history-dot">·</span>
+              <span class="history-session__count">3 alarms set</span>
+            </div>
+            <svg class="history-chevron" width="14" height="14" fill="none" stroke="var(--soft-text)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><polyline points="3 5 7 9 11 5"/></svg>
+          </div>
+          <p class="history-session__transcript">"I have a dentist at 11 and need to leave by 10:30"</p>
+          <div class="history-session__alarms">
+            <div class="history-alarm-row"><span>7:00</span><span>Wake up</span><span class="confirm-badge habit">daily</span></div>
+            <div class="history-alarm-row"><span>10:15</span><span>Leave for dentist</span><span class="confirm-badge">from you</span></div>
+            <div class="history-alarm-row"><span>8:30</span><span>Medicine</span><span class="confirm-badge habit">daily</span></div>
+          </div>
+        </div>
+
+        <!-- Session: 20 May -->
+        <div class="history-session" data-action="history-expand" aria-expanded="false">
+          <div class="history-session__header">
+            <div class="history-session__meta">
+              <span class="history-session__date">20 May</span>
+              <span class="history-dot">·</span>
+              <span class="history-session__count">4 alarms set</span>
+            </div>
+            <svg class="history-chevron" width="14" height="14" fill="none" stroke="var(--soft-text)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><polyline points="3 5 7 9 11 5"/></svg>
+          </div>
+          <p class="history-session__transcript">"morning meeting at 9, lunch with mom at 1, gym at 6"</p>
+          <div class="history-session__alarms">
+            <div class="history-alarm-row"><span>7:00</span><span>Wake up</span><span class="confirm-badge habit">daily</span></div>
+            <div class="history-alarm-row"><span>8:30</span><span>Leave for meeting</span><span class="confirm-badge">from you</span></div>
+            <div class="history-alarm-row"><span>12:30</span><span>Lunch reminder</span><span class="confirm-badge">from you</span></div>
+            <div class="history-alarm-row"><span>17:45</span><span>Leave for gym</span><span class="confirm-badge">from you</span></div>
+          </div>
+        </div>
+
+        <!-- Session: 19 May -->
+        <div class="history-session" data-action="history-expand" aria-expanded="false">
+          <div class="history-session__header">
+            <div class="history-session__meta">
+              <span class="history-session__date">19 May</span>
+              <span class="history-dot">·</span>
+              <span class="history-session__count">2 alarms set</span>
+            </div>
+            <svg class="history-chevron" width="14" height="14" fill="none" stroke="var(--soft-text)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><polyline points="3 5 7 9 11 5"/></svg>
+          </div>
+          <p class="history-session__transcript">"nothing special tomorrow, just college at the usual time"</p>
+          <div class="history-session__alarms">
+            <div class="history-alarm-row"><span>7:00</span><span>Wake up</span><span class="confirm-badge habit">daily</span></div>
+            <div class="history-alarm-row"><span>8:20</span><span>Leave for college</span><span class="confirm-badge">learned</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 · SETTINGS -->
   <section class="screen bg-main" id="screen-settings" aria-label="Settings">
     <div class="status-bar">
       <button type="button" class="btn-back" data-screen="home" data-nav-index="1" aria-label="Back to home">
@@ -511,23 +582,24 @@
     <div class="screen-body screen-body--settings">
       <h2 class="heading-screen">Settings</h2>
       <div class="glass-card profile-card">
-        <div class="profile-avatar">M</div>
+        <div id="settings-avatar" class="profile-avatar">M</div>
         <div>
-          <p class="text-profile-name">Mehuli</p>
-          <p class="text-profile-meta">12 days with Pebble</p>
+          <p id="settings-name" class="text-profile-name">Mehuli</p>
+          <p id="settings-meta" class="text-profile-meta">12 days with Pebble</p>
         </div>
       </div>
       <div class="glass-card-dark glass-card--settings">
-        <div class="settings-row"><span class="settings-row-label">Default wake time</span><span class="settings-row-value settings-row-value--accent">7:00 AM</span></div>
-        <div class="settings-row"><span class="settings-row-label">Snooze buffer</span><span class="settings-row-value">15 min</span></div>
+        <div class="settings-row"><span class="settings-row-label">Default wake time</span><span id="settings-waketime" class="settings-row-value settings-row-value--accent">7:00 AM</span></div>
+        <div class="settings-row"><span class="settings-row-label">Snooze buffer</span><span id="settings-snooze" class="settings-row-value">15 min</span></div>
         <div class="settings-row"><span class="settings-row-label">Alarm tone</span><span class="settings-row-value">Soft chime</span></div>
-        <div class="settings-row"><span class="settings-row-label">Skip routine reminders</span><div class="toggle on" data-action="toggle" role="switch" aria-checked="true"></div></div>
-        <div class="settings-row"><span class="settings-row-label">Evening check-ins</span><div class="toggle on" data-action="toggle" role="switch" aria-checked="true"></div></div>
+        <div class="settings-row"><span class="settings-row-label">Skip routine reminders</span><div id="setting-toggle-skip" class="toggle on" data-action="toggle-setting" data-setting-key="skipRoutineReminders" role="switch" aria-checked="true"></div></div>
+        <div class="settings-row"><span class="settings-row-label">Evening check-ins</span><div id="setting-toggle-checkins" class="toggle on" data-action="toggle-setting" data-setting-key="eveningCheckIns" role="switch" aria-checked="true"></div></div>
       </div>
       <div class="glass-card-dark glass-card--settings">
         <div class="settings-row settings-row--clickable" data-screen="memory" data-nav-index="6"><span class="settings-row-label">View memory</span><svg width="14" height="14" fill="none" stroke="var(--soft-text)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><polyline points="5 3 11 9 5 15"/></svg></div>
-        <div class="settings-row settings-row--clickable"><span class="settings-row-label">Clear task memory</span><svg width="14" height="14" fill="none" stroke="var(--soft-text)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><polyline points="5 3 11 9 5 15"/></svg></div>
-        <div class="settings-row settings-row--clickable"><span class="settings-row-label settings-row-label--danger">Reset everything</span><svg width="14" height="14" fill="none" stroke="#B54E39" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><polyline points="5 3 11 9 5 15"/></svg></div>
+        <div class="settings-row settings-row--clickable" data-screen="history" data-nav-index="7"><span class="settings-row-label">Conversation history</span><svg width="14" height="14" fill="none" stroke="var(--soft-text)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><polyline points="5 3 11 9 5 15"/></svg></div>
+        <div class="settings-row settings-row--clickable" data-action="clear-memory"><span class="settings-row-label">Clear task memory</span><svg width="14" height="14" fill="none" stroke="var(--soft-text)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><polyline points="5 3 11 9 5 15"/></svg></div>
+        <div class="settings-row settings-row--clickable" data-action="reset-everything"><span class="settings-row-label settings-row-label--danger">Reset everything</span><svg width="14" height="14" fill="none" stroke="#B54E39" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><polyline points="5 3 11 9 5 15"/></svg></div>
       </div>
     </div>
   </section>
@@ -538,6 +610,6 @@
   <p id="screen-label" class="prototype-footer__label">Screen 1 · Onboarding</p>
 </footer>
 
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>

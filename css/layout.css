@@ -3,6 +3,9 @@
   flex: 1;
   display: flex;
   flex-direction: column;
+  min-height: 0; /* Required: without this, flex:1 items default to min-height:auto
+                    and refuse to shrink below content height, which prevents any
+                    descendant from ever getting a bounded height to scroll within. */
 }
 
 .screen-body--onboarding {
@@ -21,8 +24,15 @@
 }
 
 .screen-body--stacked {
-  padding: 18px 24px 28px;
+  padding: 18px 24px 0;
   gap: 16px;
+  overflow: hidden;
+}
+
+/* Pin the CTA button at the bottom of the stacked layout with its own breathing room */
+.screen-body--stacked > .cta-btn {
+  flex-shrink: 0;
+  margin-bottom: 28px;
 }
 
 .screen-body--alarms {
@@ -259,17 +269,21 @@
 
 .voice-input-bar {
   width: 100%;
+  max-width: 280px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  padding: 0 8px;
+  box-sizing: border-box;
 }
 
 .voice-input-pill {
   flex: 1;
+  min-width: 0;
   background: rgba(255, 255, 255, 0.35);
   backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 100px;
+  border-radius: 20px;
   display: flex;
   align-items: center;
   padding: 11px 16px;
@@ -284,6 +298,21 @@
   color: var(--dark-text);
   outline: none;
   flex: 1;
+  resize: none;
+  line-height: 1.4;
+  padding: 0;
+  height: auto;
+  max-height: 120px;
+  overflow-y: auto;
+}
+.voice-input-field::placeholder {
+  color: rgba(45, 31, 26, 0.45);
+}
+
+/* Keep the bare inline-SVG mic icon from collapsing and ensure it stays centred */
+.voice-input-pill > svg {
+  flex-shrink: 0;
+  align-self: center;
 }
 
 .mic-wrap {
@@ -293,6 +322,8 @@
   justify-content: center;
   width: 44px;
   height: 44px;
+  flex-shrink: 0;
+  min-width: 44px;
   cursor: pointer;
 }
 
@@ -472,4 +503,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+/* History screen */
+.screen-body--history {
+  padding: 18px 24px 28px;
+  gap: 10px;
+  overflow-y: auto;
 }

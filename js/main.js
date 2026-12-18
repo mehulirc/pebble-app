@@ -1,5 +1,14 @@
-import { updateHomeGreeting } from './greeting.js';
-import { initUI } from './ui.js';
+import { store } from './store.js?v=4';
+import { updateHomeGreeting } from './greeting.js?v=4';
+import { initUI } from './ui.js?v=4';
+import { renderAll } from './render.js?v=4';
+
+// Initial render from persistent store
+renderAll(store.getState());
+
+// Re-render when store updates
+store.subscribe(renderAll);
 
 updateHomeGreeting();
 initUI();
+

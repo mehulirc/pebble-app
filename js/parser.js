@@ -1,0 +1,629 @@
+/**
+ * Pebble Natural-Language Event Parser
+ * ─────────────────────────────────────
+ * Pure function module. No UI, storage, navigation, or alarm creation.
+ * No external dependencies.
+ *
+ * Entry point:
+ *   parseText(rawText, referenceDate) → EventObject[]
+ *
+ * EventObject shape:
+ * {
+ *   name:                  string,          // extracted event name
+ *   date:                  string | null,   // ISO date string "YYYY-MM-DD", or null
+ *   time:                  string | null,   // 24-h "HH:MM", or null (actual event/deadline time)
+ *   ambiguous:             boolean,         // true if date/time interpretation is uncertain
+ *   missingInfo:           string[],        // list of fields that could not be determined
+ *   category:              'presence' | 'deadline' | null, // classified event intent
+ *   reminderOffsetMinutes: number | null,   // 30 (presence), 15 (deadline), or null
+ *   reminderTime:          string | null,   // 24-h "HH:MM" advance reminder time, or null
+ * }
+ */
+
+// ─── Utilities ────────────────────────────────────────────────────────────────
+
+/**
+ * Format a Date object to an ISO date string "YYYY-MM-DD".
+ * @param {Date} d
+ * @returns {string}
+ */
+function toISODate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Format hours and minutes to a 24-hour "HH:MM" string.
+ * @param {number} h
+ * @param {number} min
+ * @returns {string}
+ */
+function toHHMM(h, min) {
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+/**
+ * Subtract minutes from a 24-hour "HH:MM" time string.
+ * Handles crossing midnight cleanly (e.g. "00:15" - 30 min -> "23:45").
+ * Never modifies the original date.
+ *
+ * @param {string} timeStr - "HH:MM"
+ * @param {number} minutesToSubtract
+ * @returns {string | null} - "HH:MM"
+ */
+export function subtractMinutesFromTime(timeStr, minutesToSubtract) {
+  if (!timeStr || typeof timeStr !== 'string') return null;
+  const parts = timeStr.split(':');
+  if (parts.length !== 2) return null;
+
+  const h = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  if (isNaN(h) || isNaN(m)) return null;
+
+  const totalMinutes = h * 60 + m - minutesToSubtract;
+  // Non-negative modulo for 24 hours (1440 minutes)
+  const wrapped = ((totalMinutes % 1440) + 1440) % 1440;
+
+  const newH = Math.floor(wrapped / 60);
+  const newM = wrapped % 60;
+  return toHHMM(newH, newM);
+}
+
+// ─── Classification Engine ────────────────────────────────────────────────────
+
+/**
+ * Classify an event into 'presence', 'deadline', or null.
+ *
+ * Rules:
+ * - 'presence': 30 min advance. User needs to go somewhere, travel, attend, or be physically present.
+ * - 'deadline': 15 min advance. User needs to complete, submit, pay, send, upload, or finish an action.
+ * - null: Event's nature cannot be confidently classified.
+ *
+ * Context-aware: Prioritises the user's primary action.
+ * (e.g., "meeting with professor at college" -> presence, while "submit meeting notes" -> deadline).
+ *
+ * @param {string} fullClause - original clause before token removal
+ * @param {string} eventName  - cleaned event name
+ * @returns {'presence' | 'deadline' | null}
+ */
+export function classifyEvent(fullClause, eventName) {
+  const text = `${fullClause || ''} ${eventName || ''}`.toLowerCase();
+  const name = (eventName || '').trim().toLowerCase();
+
+  // 1. DEADLINE / COMPLETION ACTIONS
+  // Prioritised when the primary action verb or intent is a submission/payment/completion
+  const isDeadlineAction =
+    // Name starts with or is centered on a deadline action verb:
+    /^(?:submit|submitting|submission|hand\s+in|turn\s+in|upload|uploading|file|filing|pay|paying|payment|send|sending|email|emailing|finish|finishing|complete|completing)\b/i.test(name) ||
+    // Clause contains explicit submission/turn-in/upload actions:
+    /\b(?:submit|submitting|submission|hand\s+in|turn\s+in|upload|uploading)\b/i.test(text) ||
+    // Financial payment deadlines:
+    /\b(?:pay|paying|payment)\s+(?:[\w]+\s+){0,2}?(?:bill|bills|rent|fee|fees|tax|taxes|fine|dues|invoice)\b/i.test(text) ||
+    // Document sending/submission:
+    /\b(?:send|sending|email|emailing)\s+(?:[\w]+\s+){0,2}?(?:documents?|files?|report|forms?|application|assignment|notes?|invoice|slides)\b/i.test(text) ||
+    // Completion of tasks/applications:
+    /\b(?:complete|completing|finish|finishing)\s+(?:[\w]+\s+){0,2}?(?:application|form|assignment|report|paper|project|slides|homework)\b/i.test(text) ||
+    // Explicit deadline terminology:
+    /\b(?:due|deadline)\b/i.test(text);
+
+  if (isDeadlineAction) {
+    return 'deadline';
+  }
+
+  // 2. PRESENCE / TRAVEL / PHYSICAL ATTENDANCE
+  // User needs to go somewhere, travel, attend, or be physically present.
+  const isPresence =
+    // Movement / travel / physical attendance verbs:
+    /\b(?:go(?:ing)?\s+to|reach(?:ing)?|head(?:ing)?\s+to|leave\s+for|leaving\s+for|travel(?:l?ing)?\s+to|commute\s+to|drive\s+to|walk\s+to|attend(?:ing)?|catch(?:ing)?\s+(?:a\s+)?(?:flight|train|bus)|flight\s+to|train\s+to|bus\s+to)\b/i.test(text) ||
+    // Medical / healthcare / scheduled appointments:
+    /\b(?:dentist|doctor|orthodontist|therapist|physio(?:therapist)?|pediatrician|clinic|hospital|appointments?|checkups?)\b/i.test(text) ||
+    // Physical venues of study / work / exercise / transit:
+    /\b(?:college|university|campus|school|office|workplace|gym|pool|studio|airport|station|salon|barber|lab|library)\b/i.test(text) ||
+    // Scheduled in-person classes, coaching, practice, sports/skill sessions, exams:
+    /\b(?:class|classes|lesson|lessons|training|practice|coaching|rehearsal|tutoring|sessions?|swimming|yoga|pilates|dance|exams?)\b/i.test(text) ||
+    // Physical attendance gatherings & events:
+    /\b(?:interview|conference|seminar|lecture|workshop|ceremony|wedding|concert|party|presentation|shift|flight)\b/i.test(text) ||
+    // Meetings (person-to-person attendance):
+    /\bmeeting\b/i.test(text) ||
+    // Dining / social gatherings with someone or at a venue:
+    /\b(?:lunch|dinner|breakfast|brunch|coffee|drinks)\s+(?:with|at)\b/i.test(text);
+
+  if (isPresence) {
+    return 'presence';
+  }
+
+  // 3. Unclear / cannot be confidently classified -> null (never invent missing category)
+  return null;
+}
+
+// ─── Non-Actionable Routine Detection ──────────────────────────────────────────
+
+/**
+ * Mundane personal-care/routine phrases that should never be turned into a
+ * reminder, even when they carry a time (e.g. "I'll take a bath at 8 a.m.").
+ * Only consulted when classifyEvent() could not confidently assign
+ * presence/deadline, so a real task like "submit bath renovation invoice"
+ * is never affected — its deadline classification takes priority.
+ */
+const ROUTINE_NON_ACTIONABLE_PATTERNS = [
+  /\bbath(?:e|ing)?\b/i,
+  /\bshower(?:ing)?\b/i,
+  /\bbrush(?:ing)?\s+(?:my\s+|his\s+|her\s+|their\s+|our\s+)?teeth\b/i,
+  /\bfloss(?:ing)?\b/i,
+  /\bshav(?:e|ing)\b/i,
+  /\bnap(?:ping)?\b/i,
+  /\bsleep(?:ing)?\b/i,
+  /\bwake\s+up\b/i,
+  /\brelax(?:ing)?\b/i,
+  /\bmeditat(?:e|ing|ion)\b/i,
+  /\bstretch(?:ing)?\b/i,
+  /\bskincare\b/i,
+  /\bmoisturi[sz](?:e|ing)\b/i,
+  /\bscroll(?:ing)?\s+(?:through\s+)?(?:my\s+)?phone\b/i,
+  /\bwatch(?:ing)?\s+(?:tv|television|netflix|a\s+movie|a\s+show)\b/i,
+];
+
+function isNonActionableRoutine(text) {
+  const t = (text || '').toLowerCase();
+  return ROUTINE_NON_ACTIONABLE_PATTERNS.some(re => re.test(t));
+}
+
+// ─── Date Resolution ──────────────────────────────────────────────────────────
+
+/**
+ * Relative date keywords → offset from referenceDate (in days).
+ * Keys are lowercase.
+ */
+const RELATIVE_DATE_OFFSETS = {
+  'today':              0,
+  'tonight':            0,
+  'this evening':       0,
+  'this morning':       0,
+  'this afternoon':     0,
+  'tomorrow':           1,
+  'tomorow':            1,
+  'tommorow':           1,
+  'tommorrow':          1,
+  'tmrw':               1,
+  'tmr':                1,
+  'tmw':                1,
+  'day after tomorrow': 2,
+  'day after tmrw':     2,
+  'overmorrow':         2,
+};
+
+/**
+ * Day-of-week names → resolve to the *next* occurrence of that weekday
+ * relative to referenceDate.
+ */
+const WEEKDAY_NAMES = [
+  'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday',
+];
+
+const WEEKDAY_SHORT = [
+  'sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat',
+];
+
+/**
+ * Resolve a relative date expression (string) against a reference Date.
+ * Returns an ISO date string or null if unrecognised.
+ * @param {string} expr   – lower-cased, trimmed date phrase
+ * @param {Date}   ref    – reference date (treat as "today")
+ * @returns {{ date: string, ambiguous: boolean } | null}
+ */
+function resolveRelativeDate(expr, ref) {
+  const e = expr.trim().toLowerCase();
+
+  // 1. Check exact relative keywords
+  for (const [keyword, offset] of Object.entries(RELATIVE_DATE_OFFSETS)) {
+    if (e === keyword) {
+      const d = new Date(ref);
+      d.setDate(d.getDate() + offset);
+      return { date: toISODate(d), ambiguous: false };
+    }
+  }
+
+  // 2. "next <weekday>" or bare <weekday>
+  const nextMatch = e.match(/^(?:next\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|wed|thu|fri|sat)$/);
+  if (nextMatch) {
+    const dayName = nextMatch[1];
+    const targetWd = WEEKDAY_NAMES.indexOf(dayName) !== -1
+      ? WEEKDAY_NAMES.indexOf(dayName)
+      : WEEKDAY_SHORT.indexOf(dayName);
+    if (targetWd !== -1) {
+      const d = new Date(ref);
+      const currentWd = d.getDay();
+      let diff = targetWd - currentWd;
+      if (diff <= 0) diff += 7; // always forward
+      d.setDate(d.getDate() + diff);
+      return { date: toISODate(d), ambiguous: e.startsWith('next') ? false : true };
+      // bare weekday is slightly ambiguous — could mean this week or next
+    }
+  }
+
+  // 3. Explicit month/day patterns: "May 10", "10 May", "Nov 22"
+  const MONTHS = [
+    'january','february','march','april','may','june',
+    'july','august','september','october','november','december',
+    'jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec',
+  ];
+  const MONTH_MAP = {
+    january:1,february:2,march:3,april:4,may:5,june:6,
+    july:7,august:8,september:9,october:10,november:11,december:12,
+    jan:1,feb:2,mar:3,apr:4,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,
+  };
+
+  const mdMatch = e.match(/^(\d{1,2})\s+(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)$/);
+  const dmMatch = e.match(/^(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)\s+(\d{1,2})$/);
+
+  const dateMatch = mdMatch || dmMatch;
+  if (dateMatch) {
+    let monthStr, dayNum;
+    if (mdMatch) { dayNum = parseInt(mdMatch[1], 10); monthStr = mdMatch[2]; }
+    else          { monthStr = dmMatch[1]; dayNum = parseInt(dmMatch[2], 10); }
+    const month = MONTH_MAP[monthStr];
+    if (month && dayNum >= 1 && dayNum <= 31) {
+      let year = ref.getFullYear();
+      const candidate = new Date(year, month - 1, dayNum);
+      // If the date has already passed this year, assume next year
+      if (candidate < ref && toISODate(candidate) !== toISODate(ref)) {
+        year += 1;
+      }
+      return { date: `${year}-${String(month).padStart(2,'0')}-${String(dayNum).padStart(2,'0')}`, ambiguous: false };
+    }
+  }
+
+  return null;
+}
+
+// ─── Time Resolution ──────────────────────────────────────────────────────────
+
+/**
+ * Try to parse a raw time token into 24-h HH:MM.
+ * Handles: "9", "9am", "9 am", "9:00", "9:30 pm", "16:00", "noon", "midnight"
+ * @param {string} token
+ * @returns {{ time: string, ambiguous: boolean } | null}
+ */
+function parseTimeToken(token) {
+  const t = token.trim().toLowerCase();
+
+  if (t === 'noon' || t === 'midday') return { time: '12:00', ambiguous: false };
+  if (t === 'midnight')               return { time: '00:00', ambiguous: false };
+
+  // Pattern: optional h(h), optional :mm, optional am/pm (with optional periods)
+  const m = t.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.?|p\.m\.?)?$/);
+  if (!m) return null;
+
+  let h = parseInt(m[1], 10);
+  const min = m[2] ? parseInt(m[2], 10) : 0;
+  const meridiem = m[3] ? m[3].replace(/\./g, '') : null;
+
+  if (h > 23 || min > 59) return null;
+
+  let ambiguous = false;
+
+  if (meridiem === 'am') {
+    if (h === 12) h = 0; // 12 AM → 00:xx
+  } else if (meridiem === 'pm') {
+    if (h !== 12) h += 12; // 1 PM → 13, but 12 PM → 12
+    if (h > 23) return null;
+  } else {
+    // No meridiem: apply heuristics
+    if (h >= 1 && h <= 6) {
+      // Ambiguous: could be AM or PM. Lean PM for typical scheduling.
+      ambiguous = true;
+    }
+    // h 7–11 → assume AM; h 12 → noon; h 13–23 → 24-h format; h 0 → midnight
+  }
+
+  return { time: toHHMM(h, min), ambiguous };
+}
+
+// ─── Sentence Splitting ───────────────────────────────────────────────────────
+
+/**
+ * Split raw text into candidate event clauses.
+ * Splits on: commas, semicolons, "and", sentence-ending periods, "also", "then".
+ * Returns non-empty trimmed strings.
+ * @param {string} text
+ * @returns {string[]}
+ */
+function splitClauses(text) {
+  // Normalise newlines → space and dot-separated meridiem (e.g. "5 p.m.", "5 a.m" → "5 pm", "5 am")
+  // before sentence splitting so periods in "a.m." / "p.m." do not split clauses.
+  const normalised = text
+    .replace(/\r?\n/g, ' ')
+    .replace(/(^|[\s\d])([ap])\.m\.?(?=\s|$|[,;.)!?])/gi, '$1$2m');
+
+  // Split on clause delimiters; keep content
+  const parts = normalised
+    .split(/,|;|\.(?:\s|$)|\band\b|\balso\b|\bthen\b/i)
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  return parts;
+}
+
+// ─── Keyword Lists ────────────────────────────────────────────────────────────
+
+/**
+ * Words that introduce time, used to find the time token within a clause.
+ * Pattern: <preposition> <time>
+ * Note: "for" is intentionally excluded — "leave for college" should not be split.
+ */
+const TIME_PREPOSITIONS = ['at', 'by', 'before', 'around', 'after', 'from', 'until', 'till'];
+
+/**
+ * Words/phrases that introduce a date context.
+ * Only stripped when they appear dangling (adjacent to whitespace boundaries),
+ * not when mid-phrase (e.g. "leave for college").
+ */
+const DATE_PREPOSITIONS = ['on', 'this', 'next'];
+
+/**
+ * Stop words to strip from the beginning/end of extracted names.
+ */
+const LEADING_STOP_WORDS = [
+  'i have', 'i need to', 'i need', 'i got', 'i am', "i'm", "i'll", 'i will',
+  'we have', 'we need to', 'we need',
+  'there is', 'there\'s',
+  'need to', 'have to', 'going to', "gonna",
+  'got a', 'got an',
+  'a ', 'an ', 'the ',
+  'my ', 'our ',
+  'please', 'reminder',
+];
+
+// ─── Clause Parsing ───────────────────────────────────────────────────────────
+
+/**
+ * Extract date and time information from a single clause string.
+ *
+ * Strategy:
+ *  1. Scan for time preposition + time token.
+ *  2. Scan for relative date keywords or explicit month/day.
+ *  3. Whatever text remains after removing date/time fragments becomes the name.
+ *
+ * @param {string} clause
+ * @param {Date}   referenceDate
+ * @returns {EventObject}
+ */
+function parseClause(clause, referenceDate) {
+  let working = clause.trim();
+  let resolvedTime   = null;
+  let resolvedDate   = null;
+  let ambiguousTime  = false;
+  let ambiguousDate  = false;
+
+  // ── 1. Extract explicit time ─────────────────────────────────────────────
+
+  // Pattern A: preposition + time
+  // e.g. "at 9 AM", "by 12:30", "before 3pm", "by 5 p.m.", "at 5 a.m", "around noon"
+  const timePrepPattern = new RegExp(
+    `\\b(${TIME_PREPOSITIONS.join('|')})\\s+(\\d{1,2}(?::\\d{2})?(?:\\s*(?:am|pm|a\\.m\\.?|p\\.m\\.?))?)(?=\\s|$|[,;.)!?])`,
+    'i'
+  );
+  const timePrepSpecial = new RegExp(
+    `\\b(${TIME_PREPOSITIONS.join('|')})\\s+(noon|midday|midnight)\\b`,
+    'i'
+  );
+
+  let timeMatch = working.match(timePrepSpecial) || working.match(timePrepPattern);
+  if (timeMatch) {
+    const parsed = parseTimeToken(timeMatch[2]);
+    if (parsed) {
+      resolvedTime  = parsed.time;
+      ambiguousTime = parsed.ambiguous;
+      working = working.replace(timeMatch[0], ' ').trim();
+    }
+  }
+
+  // Pattern B: bare time with explicit meridiem (no preposition)
+  // e.g. "meeting 10am", "gym 6pm", "submit 5 p.m."
+  if (!resolvedTime) {
+    const bareTimePattern = /\b(\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.?|p\.m\.?))(?=\s|$|[,;.)!?])/i;
+    const bareMatch = working.match(bareTimePattern);
+    if (bareMatch) {
+      const parsed = parseTimeToken(bareMatch[1]);
+      if (parsed) {
+        resolvedTime  = parsed.time;
+        ambiguousTime = parsed.ambiguous;
+        working = working.replace(bareMatch[0], ' ').trim();
+      }
+    }
+  }
+
+  // Pattern C: 24-hour format "16:00", "09:30"
+  if (!resolvedTime) {
+    const h24Pattern = /\b([01]\d|2[0-3]):([0-5]\d)\b/;
+    const h24Match = working.match(h24Pattern);
+    if (h24Match) {
+      resolvedTime  = toHHMM(parseInt(h24Match[1], 10), parseInt(h24Match[2], 10));
+      ambiguousTime = false;
+      working = working.replace(h24Match[0], ' ').trim();
+    }
+  }
+
+  // ── 2. Extract date ──────────────────────────────────────────────────────
+
+  // Try multi-word relative phrases first (longest → shortest to avoid partial matches)
+  const relativeKeys = Object.keys(RELATIVE_DATE_OFFSETS)
+    .sort((a, b) => b.length - a.length);
+
+  for (const keyword of relativeKeys) {
+    const kRe = new RegExp(`(?:\\bfor\\s+)?\\b${keyword}\\b`, 'i');
+    if (kRe.test(working)) {
+      const resolved = resolveRelativeDate(keyword, referenceDate);
+      if (resolved) {
+        resolvedDate  = resolved.date;
+        ambiguousDate = resolved.ambiguous;
+        working = working.replace(kRe, ' ').trim();
+        break;
+      }
+    }
+  }
+
+  // If no relative date, try weekday name
+  if (!resolvedDate) {
+    const wdPattern = /(?:\bfor\s+)?\b(?:next\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|wed|thu|fri|sat)\b/i;
+    const wdMatch = working.match(wdPattern);
+    if (wdMatch) {
+      const rawExpr = wdMatch[0].replace(/^for\s+/i, '').trim();
+      const resolved = resolveRelativeDate(rawExpr, referenceDate);
+      if (resolved) {
+        resolvedDate  = resolved.date;
+        ambiguousDate = resolved.ambiguous;
+        working = working.replace(wdMatch[0], ' ').trim();
+      }
+    }
+  }
+
+  // If still no date, try explicit month/day
+  if (!resolvedDate) {
+    const MONTH_NAMES = 'january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec';
+    const explicitDatePattern = new RegExp(
+      `(?:\\bfor\\s+)?\\b(?:(\\d{1,2})\\s+(?:${MONTH_NAMES})|((?:${MONTH_NAMES})\\s+\\d{1,2}))\\b`,
+      'i'
+    );
+    const edMatch = working.match(explicitDatePattern);
+    if (edMatch) {
+      const rawExpr = edMatch[0].replace(/^for\s+/i, '').toLowerCase().trim();
+      const resolved = resolveRelativeDate(rawExpr, referenceDate);
+      if (resolved) {
+        resolvedDate  = resolved.date;
+        ambiguousDate = resolved.ambiguous;
+        working = working.replace(edMatch[0], ' ').trim();
+      }
+    }
+  }
+
+  // ── 3. Clean up the remaining text to form the event name ───────────────
+
+  // Remove date/time prepositions left dangling at start/end
+  const allPreps = [...TIME_PREPOSITIONS, ...DATE_PREPOSITIONS];
+  const prepTailPattern = new RegExp(
+    `(?:^|\\s)(${allPreps.join('|')})(?:\\s|$)`,
+    'gi'
+  );
+  working = working.replace(prepTailPattern, ' ').trim();
+
+  // Remove common leading filler phrases (order matters: longer first)
+  const sortedStops = [...LEADING_STOP_WORDS].sort((a, b) => b.length - a.length);
+  for (const stop of sortedStops) {
+    const stopRe = new RegExp(`^${stop.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
+    working = working.replace(stopRe, '').trim();
+  }
+
+  // Strip leading punctuation artifacts (colons, dashes, etc.)
+  working = working.replace(/^[:\-–—\/\\|]+\s*/, '').trim();
+
+  // Collapse multiple spaces
+  let name = working.replace(/\s{2,}/g, ' ').trim();
+
+  // Capitalise first letter
+  if (name) {
+    name = name.charAt(0).toUpperCase() + name.slice(1);
+  }
+
+  // ── 4. Build missingInfo list ────────────────────────────────────────────
+
+  const missingInfo = [];
+  if (!resolvedDate) missingInfo.push('date');
+  if (!resolvedTime) missingInfo.push('time');
+
+  const ambiguous = ambiguousTime || ambiguousDate;
+
+  // ── 5. Intelligent Reminder Timing ───────────────────────────────────────
+  const eventName = name || clause.trim();
+  const category = classifyEvent(clause, eventName);
+
+  let reminderOffsetMinutes = null;
+  if (category === 'presence') {
+    reminderOffsetMinutes = 30;
+  } else if (category === 'deadline') {
+    reminderOffsetMinutes = 15;
+  }
+
+  // Only calculate reminderTime when both category and event time are confidently known
+  // and the event time is not ambiguous. If information is missing or ambiguous, keep null.
+  let reminderTime = null;
+  if (category && resolvedTime && !ambiguousTime) {
+    reminderTime = subtractMinutesFromTime(resolvedTime, reminderOffsetMinutes);
+  }
+
+  return {
+    name:                  eventName,
+    date:                  resolvedDate,
+    time:                  resolvedTime,
+    ambiguous,
+    missingInfo,
+    category,
+    reminderOffsetMinutes,
+    reminderTime,
+  };
+}
+
+// ─── Main Export ──────────────────────────────────────────────────────────────
+
+/**
+ * Parse a free-text plan into an array of structured event objects.
+ *
+ * @param {string} rawText        – The user's typed/spoken plan.
+ * @param {Date}   [referenceDate] – The "today" anchor. Defaults to new Date().
+ * @returns {Array<{
+ *   name:                  string,
+ *   date:                  string | null,
+ *   time:                  string | null,
+ *   ambiguous:             boolean,
+ *   missingInfo:           string[],
+ *   category:              'presence' | 'deadline' | null,
+ *   reminderOffsetMinutes: number | null,
+ *   reminderTime:          string | null,
+ * }>}
+ */
+export function parseText(rawText, referenceDate = new Date()) {
+  if (!rawText || typeof rawText !== 'string') return [];
+
+  const ref = referenceDate instanceof Date && !isNaN(referenceDate)
+    ? referenceDate
+    : new Date();
+
+  // Normalise reference to start of day for date arithmetic
+  const refDay = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+
+  const clauses = splitClauses(rawText);
+
+  // Track "last seen date" so it carries forward in a list like:
+  // "tomorrow: dentist at 11, gym at 6"
+  let inheritedDate = null;
+
+  const results = clauses
+    .map(clause => {
+      const event = parseClause(clause, refDay);
+
+      // Carry forward date from previous clause if this one has none but
+      // has a recognisable event name and time
+      if (!event.date && inheritedDate && event.name && event.name.length > 1) {
+        event.date = inheritedDate;
+        // Remove 'date' from missingInfo since we inherited it
+        event.missingInfo = event.missingInfo.filter(f => f !== 'date');
+      }
+
+      if (event.date) {
+        inheritedDate = event.date;
+      }
+
+      return { event, clause };
+    })
+    // Drop clauses that produced no usable name (e.g. empty fragments)
+    .filter(({ event }) => event.name && event.name.length > 1)
+    // Drop mundane routine chatter ("I'll take a bath at 8am") that was never
+    // meant to become a reminder — only when it couldn't be classified as a
+    // real presence/deadline event in the first place.
+    .filter(({ event, clause }) => !(event.category === null && isNonActionableRoutine(`${clause} ${event.name}`)))
+    .map(({ event }) => event);
+
+  return results;
+}
