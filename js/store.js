@@ -92,6 +92,22 @@ class Store {
         return initial;
       }
       const parsed = JSON.parse(raw);
+      // One-time cleanup: earlier versions of the app seeded a few
+      // placeholder "today" alarms and fake past conversations (for the
+      // original static mockup) that are indistinguishable from real
+      // results once the app actually started parsing input. Strip out
+      // exactly those known IDs — never anything the user actually
+      // added — so existing installs catch up without losing real data.
+      const STALE_SEED_ALARM_IDS = new Set(['alarm-today-1', 'alarm-today-2']);
+      const STALE_SEED_HISTORY_IDS = new Set(['hist-1', 'hist-2', 'hist-3', 'hist-4']);
+
+      const cleanedAlarms = Array.isArray(parsed.alarms)
+        ? parsed.alarms.filter((a) => !STALE_SEED_ALARM_IDS.has(a.id))
+        : DEFAULT_STATE.alarms;
+      const cleanedHistory = Array.isArray(parsed.history)
+        ? parsed.history.filter((h) => !STALE_SEED_HISTORY_IDS.has(h.id))
+        : DEFAULT_STATE.history;
+
       // Validate and merge with defaults to handle any missing keys safely
       return {
         // Session-only UI fields: intentionally NOT restored from localStorage so
@@ -101,12 +117,12 @@ class Store {
         pendingEvents: [],
         profile: { ...DEFAULT_STATE.profile, ...(parsed.profile || {}) },
         settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
-        alarms: Array.isArray(parsed.alarms) ? parsed.alarms : DEFAULT_STATE.alarms,
+        alarms: cleanedAlarms,
         memory: {
           habits: Array.isArray(parsed.memory?.habits) ? parsed.memory.habits : DEFAULT_STATE.memory.habits,
           fixed: Array.isArray(parsed.memory?.fixed) ? parsed.memory.fixed : DEFAULT_STATE.memory.fixed,
         },
-        history: Array.isArray(parsed.history) ? parsed.history : DEFAULT_STATE.history,
+        history: cleanedHistory,
       };
     } catch (e) {
       console.warn('Pebble store: Failed to load from localStorage, using default state', e);
