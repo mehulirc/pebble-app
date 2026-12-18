@@ -163,9 +163,15 @@ export async function startRecording() {
   sr.onresult = (e) => {
     let interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
-      const chunk = e.results[i][0].transcript;
+      const chunk = e.results[i][0].transcript.trim();
       if (e.results[i].isFinal) {
-        finalTranscript += `${chunk} `;
+        if (!chunk) continue;
+        // The recognizer finalizes a chunk roughly where the speaker paused —
+        // treat that boundary as a sentence break so the parser can tell two
+        // back-to-back statements apart ("wake up at 7am" / "maths class at
+        // eight") even when the speaker never said "and" or "then" between them.
+        const needsPeriod = !/[.!?,;]$/.test(chunk);
+        finalTranscript += `${chunk}${needsPeriod ? '.' : ''} `;
       } else {
         interim += chunk;
       }

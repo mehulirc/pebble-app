@@ -96,9 +96,10 @@ export function classifyEvent(fullClause, eventName) {
   // Prioritised when the primary action verb or intent is a submission/payment/completion
   const isDeadlineAction =
     // Name starts with or is centered on a deadline action verb:
-    /^(?:submit|submitting|submission|hand\s+in|turn\s+in|upload|uploading|file|filing|pay|paying|payment|send|sending|email|emailing|finish|finishing|complete|completing)\b/i.test(name) ||
-    // Clause contains explicit submission/turn-in/upload actions:
-    /\b(?:submit|submitting|submission|hand\s+in|turn\s+in|upload|uploading)\b/i.test(text) ||
+    /^(?:submit|submitting|submissions?|hand\s+in|turn\s+in|upload|uploading|file|filing|pay|paying|payment|send|sending|email|emailing|finish|finishing|complete|completing)\b/i.test(name) ||
+    // Clause contains explicit submission/turn-in/upload actions (plural included —
+    // "I have some submissions to make" should count just as much as "submit the form"):
+    /\b(?:submit|submitting|submissions?|hand\s+in|turn\s+in|upload|uploading)\b/i.test(text) ||
     // Financial payment deadlines:
     /\b(?:pay|paying|payment)\s+(?:[\w]+\s+){0,2}?(?:bill|bills|rent|fee|fees|tax|taxes|fine|dues|invoice)\b/i.test(text) ||
     // Document sending/submission:
@@ -179,6 +180,58 @@ function stripFillerWords(text) {
     .replace(/\b(?:um+|uh+|erm+|hm+|mm+)\b/gi, ' ')
     .replace(/\s{2,}/g, ' ')
     .trim();
+}
+
+/**
+ * Spoken number words for times ("my class is at eight", "nine thirty").
+ * Speech recognition sometimes spells these out instead of using digits,
+ * which the time patterns below otherwise can't read at all. Only converted
+ * right after a time preposition (or "is"/"was") to avoid rewriting unrelated
+ * numbers elsewhere in the sentence.
+ */
+const HOUR_WORDS = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6,
+  seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+};
+const MINUTE_WORDS = { oh: 0, zero: 0, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50 };
+const MINUTE_COMPOUNDS = {
+  'twenty five': 25, 'twenty-five': 25,
+  'thirty five': 35, 'thirty-five': 35,
+  'forty five': 45, 'forty-five': 45,
+  'fifty five': 55, 'fifty-five': 55,
+};
+
+function normalizeSpokenNumbers(text) {
+  const prepAlt = [...TIME_PREPOSITIONS, 'is', 'was'].join('|');
+  const hourAlt = Object.keys(HOUR_WORDS).join('|');
+  const minuteCompoundAlt = Object.keys(MINUTE_COMPOUNDS).join('|').replace(/-/g, '[- ]');
+  const minuteAlt = Object.keys(MINUTE_WORDS).join('|');
+
+  let result = text;
+
+  // "at nine forty-five" -> "at 9 45"
+  result = result.replace(
+    new RegExp(`\\b(${prepAlt})\\s+(${hourAlt})\\s+(${minuteCompoundAlt})\\b`, 'gi'),
+    (m, prep, hourWord, minWord) => {
+      const key = minWord.toLowerCase().replace(/[- ]/, ' ');
+      const minutes = MINUTE_COMPOUNDS[key] ?? MINUTE_COMPOUNDS[key.replace(' ', '-')];
+      return `${prep} ${HOUR_WORDS[hourWord.toLowerCase()]} ${String(minutes).padStart(2, '0')}`;
+    }
+  );
+
+  // "at nine thirty" -> "at 9 30"
+  result = result.replace(
+    new RegExp(`\\b(${prepAlt})\\s+(${hourAlt})\\s+(${minuteAlt})\\b`, 'gi'),
+    (m, prep, hourWord, minWord) => `${prep} ${HOUR_WORDS[hourWord.toLowerCase()]} ${String(MINUTE_WORDS[minWord.toLowerCase()]).padStart(2, '0')}`
+  );
+
+  // bare "at eight" / "is eight" -> "at 8"
+  result = result.replace(
+    new RegExp(`\\b(${prepAlt})\\s+(${hourAlt})\\b`, 'gi'),
+    (m, prep, hourWord) => `${prep} ${HOUR_WORDS[hourWord.toLowerCase()]}`
+  );
+
+  return result;
 }
 
 // ─── Date Resolution ──────────────────────────────────────────────────────────
@@ -411,6 +464,7 @@ const LEADING_STOP_WORDS = [
   'a ', 'an ', 'the ', 'to ',
   'my ', 'our ',
   'please', 'reminder',
+  'hey ', 'okay ', 'ok ', 'so ', 'well ', 'right ',
 ];
 
 /**
@@ -431,7 +485,7 @@ const NAME_ANCHOR_KEYWORDS = [
   'dance', 'exam', 'exams', 'interview', 'conference', 'seminar', 'lecture',
   'workshop', 'ceremony', 'wedding', 'concert', 'party', 'presentation', 'shift',
   'flight', 'meeting', 'lunch', 'dinner', 'breakfast', 'brunch', 'coffee', 'drinks',
-  'assignment', 'invoice', 'report', 'form', 'application', 'project', 'slides',
+  'assignment', 'submission', 'submissions', 'invoice', 'report', 'form', 'application', 'project', 'slides',
   'homework', 'bill', 'bills', 'rent', 'fee', 'fees', 'tax', 'taxes', 'fine', 'dues',
 ];
 
@@ -443,7 +497,8 @@ const NAME_ANCHOR_KEYWORDS = [
 const NAME_SKIP_WORDS = new Set([
   'i', 'to', 'a', 'an', 'the', 'my', 'our', 'your', 'his', 'her', 'their',
   'have', 'has', 'had', 'need', 'needs', 'got', 'am', 'is', 'are', 'for',
-  'that', 'this', 'so', 'and', 'then', 'also', 'please',
+  'that', 'this', 'so', 'and', 'then', 'also', 'please', 'some',
+
 ]);
 
 const NAME_SHORTEN_WORD_THRESHOLD = 6;
@@ -630,21 +685,29 @@ function parseClause(clause, referenceDate) {
   // Remove date/time prepositions left dangling at the very start/end only
   // (e.g. trailing "at" after its time was already removed) — NOT mid-phrase,
   // where they're part of the meaning ("meeting with professor at college").
+  // Also drop a dangling auxiliary verb left at the very end after its time
+  // was removed ("my class is" once "at eight" is gone).
   const allPreps = [...TIME_PREPOSITIONS, ...DATE_PREPOSITIONS];
   const prepLeadPattern = new RegExp(`^\\b(?:${allPreps.join('|')})\\b\\s*`, 'i');
-  const prepTrailPattern = new RegExp(`\\s*\\b(?:${allPreps.join('|')})\\b$`, 'i');
+  const prepTrailPattern = new RegExp(`\\s*\\b(?:${allPreps.join('|')}|is|was|are|am)\\b$`, 'i');
   let prevLength;
   do {
     prevLength = working.length;
     working = working.replace(prepLeadPattern, '').replace(prepTrailPattern, '').trim();
   } while (working.length !== prevLength);
 
-  // Remove common leading filler phrases (order matters: longer first)
+  // Remove common leading filler phrases (order matters: longer first).
+  // Repeat until nothing more strips — one pass can expose a new leading
+  // stop word (e.g. stripping "I'm" from "I'm gonna..." exposes "gonna").
   const sortedStops = [...LEADING_STOP_WORDS].sort((a, b) => b.length - a.length);
-  for (const stop of sortedStops) {
-    const stopRe = new RegExp(`^${stop.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
-    working = working.replace(stopRe, '').trim();
-  }
+  let prevStopLength;
+  do {
+    prevStopLength = working.length;
+    for (const stop of sortedStops) {
+      const stopRe = new RegExp(`^${stop.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
+      working = working.replace(stopRe, '').trim();
+    }
+  } while (working.length !== prevStopLength);
 
   // Strip leading punctuation artifacts (colons, dashes, etc.)
   working = working.replace(/^[:\-–—\/\\|]+\s*/, '').trim();
@@ -744,7 +807,7 @@ export function parseText(rawText, referenceDate = new Date()) {
   // Normalise reference to start of day for date arithmetic
   const refDay = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
 
-  const clauses = splitClauses(stripFillerWords(rawText));
+  const clauses = splitClauses(normalizeSpokenNumbers(stripFillerWords(rawText)));
 
   // Track "last seen date" so it carries forward in a list like:
   // "tomorrow: dentist at 11, gym at 6"
@@ -826,15 +889,26 @@ export function parseText(rawText, referenceDate = new Date()) {
 
   // Drop mundane routine chatter ("I'll take a bath at 8am") that was never
   // meant to become a reminder — only when it couldn't be classified as a
-  // real presence/deadline event in the first place.
-  // Drop mundane routine chatter, then fill in a sensible default date for
-  // any event that never got one — a real conversation rarely repeats
-  // "tomorrow" before every single sentence, so an event with no date of its
-  // own defaults to today (or tomorrow, if its time has already passed
-  // today) rather than always stopping to ask. dateInferred lets the UI show
-  // this was assumed, not stated, without blocking on it.
+  // real presence/deadline event AND the name is short enough that the
+  // routine activity is clearly the whole point of the clause. A long,
+  // compound clause ("take a bath, I also have submissions to make...")
+  // that merely mentions a routine word in passing must never be discarded
+  // wholesale — that would silently delete whatever real task rode along
+  // with it, which is far worse than occasionally showing an unwanted "bath"
+  // card for review.
+  //
+  // Then fill in a sensible default date for any event that never got one —
+  // a real conversation rarely repeats "tomorrow" before every sentence, so
+  // a dateless event defaults to today (or tomorrow, if its time already
+  // passed today) rather than always stopping to ask. dateInferred lets the
+  // UI show this was assumed, not stated, without blocking on it.
   const results = kept
-    .filter(({ event, clause }) => !(event.category === null && isNonActionableRoutine(`${clause} ${event.name}`)))
+    .filter(({ event, clause }) => {
+      if (event.category !== null) return true;
+      const wordCount = event.name.trim().split(/\s+/).length;
+      if (wordCount > NAME_SHORTEN_WORD_THRESHOLD) return true; // too long to be "just" routine chatter
+      return !isNonActionableRoutine(`${clause} ${event.name}`);
+    })
     .map(({ event }) => {
       if (!event.date) {
         event.date = resolveDefaultDate(event.time, ref);
