@@ -292,6 +292,37 @@ class Store {
     return newAlarm;
   }
 
+  /**
+   * Record that an alarm went off today, so the clock watcher doesn't fire
+   * it again within the same day. "today" (one-time, from chat) alarms also
+   * get disabled — they were for a specific day in the user's plan, which has
+   * now passed. "daily" alarms stay enabled and simply fire again tomorrow.
+   */
+  markAlarmFired(alarmId, dateKey) {
+    const alarm = this.state.alarms.find((a) => a.id === alarmId);
+    if (alarm) {
+      alarm.lastFiredOn = dateKey;
+      if (alarm.category === 'today') {
+        alarm.enabled = false;
+      }
+      this._notify();
+    }
+    return alarm;
+  }
+
+  /** Push an alarm's time forward by N minutes from right now, and let it fire again. */
+  snoozeAlarm(alarmId, minutes = 15) {
+    const alarm = this.state.alarms.find((a) => a.id === alarmId);
+    if (alarm) {
+      const t = new Date(Date.now() + minutes * 60000);
+      alarm.time = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+      alarm.lastFiredOn = null;
+      alarm.enabled = true;
+      this._notify();
+    }
+    return alarm;
+  }
+
   addHistorySession(sessionData) {
     const session = {
       id: sessionData.id || `hist-${Date.now()}`,

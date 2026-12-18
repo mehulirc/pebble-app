@@ -12,18 +12,22 @@ export function processTranscript(rawText) {
   if (!rawText || !rawText.trim()) return;
   const text = rawText.trim();
 
+  const parsed = parseText(text, new Date());
+  store.setPendingEvents(parsed);
+
   const now = new Date();
   const dateStr = `Today, ${now.toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}`;
 
   store.addHistorySession({
     date: dateStr,
-    countText: 'Plan noted',
+    countText: parsed.length > 0 ? `${parsed.length} event${parsed.length === 1 ? '' : 's'} found` : 'Plan noted',
     transcript: text,
-    alarms: [],
+    alarms: parsed.map((event) => ({
+      time: event.reminderTime || event.time || '--:--',
+      label: event.name,
+      badge: 'from you',
+    })),
   });
-
-  const parsed = parseText(text, new Date());
-  store.setPendingEvents(parsed);
 
   goScreen('confirm', 3);
 }

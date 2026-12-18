@@ -2,6 +2,7 @@ import { store } from './store.js?v=4';
 import { updateHomeGreeting } from './greeting.js?v=4';
 import { initUI } from './ui.js?v=4';
 import { renderAll } from './render.js?v=4';
+import { startAlarmClock } from './alarm-clock.js?v=4';
 
 // Initial render from persistent store
 renderAll(store.getState());
@@ -11,4 +12,5 @@ store.subscribe(renderAll);
 
 updateHomeGreeting();
 initUI();
+startAlarmClock();
 

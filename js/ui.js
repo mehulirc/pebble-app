@@ -1,6 +1,7 @@
 import { goScreen } from './navigation.js?v=4';
 import { store } from './store.js?v=4';
 import { processTranscript, appendMissedItem } from './intake.js?v=4';
+import { setPreviewRingingAlarm, snoozeCurrentAlarm, dismissCurrentAlarm } from './alarm-clock.js?v=4';
 
 export function initUI() {
   document.addEventListener('click', handleClick);
@@ -123,6 +124,16 @@ function handleClick(e) {
       return;
     }
 
+    if (action === 'snooze-alarm') {
+      snoozeCurrentAlarm(15);
+      return;
+    }
+
+    if (action === 'dismiss-alarm') {
+      dismissCurrentAlarm();
+      return;
+    }
+
     if (action === 'toggle-alarm') {
       const alarmId = actionEl.dataset.alarmId;
       if (alarmId) {
@@ -192,7 +203,9 @@ function handleClick(e) {
     const navIndex = screenEl.dataset.navIndex;
     const idx = navIndex != null ? parseInt(navIndex, 10) : null;
 
-    // If opening ringing screen from an alarm card, customize ringing label & time
+    // If opening ringing screen from an alarm card, customize ringing label &
+    // time, and make Snooze/Dismiss act on this specific alarm even though
+    // it isn't actually firing — this is just a preview.
     if (key === 'ringing' && screenEl.dataset.alarmId) {
       const alarm = store.getAlarms().find(a => a.id === screenEl.dataset.alarmId);
       if (alarm) {
@@ -200,6 +213,7 @@ function handleClick(e) {
         const rLabel = document.getElementById('ringing-task-title');
         if (rTime) rTime.textContent = alarm.time;
         if (rLabel) rLabel.textContent = alarm.label;
+        setPreviewRingingAlarm(alarm.id);
       }
     }
 
