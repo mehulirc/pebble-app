@@ -540,6 +540,7 @@ const LEADING_STOP_WORDS = [
   'there is', 'there\'s',
   'need to', 'have to', 'going to', "gonna",
   'got a', 'got an',
+  'set an ', 'set a ', 'set ',
   'a ', 'an ', 'the ', 'to ',
   'my ', 'our ',
   'please', 'reminder',
@@ -679,15 +680,28 @@ function parseClause(clause, referenceDate) {
     }
   }
 
-  // Pattern C: 24-hour format "16:00", "09:30"
+  // Pattern C: bare "H:MM" or "HH:MM" with a colon but no preposition/meridiem
+  // — "16:00", "09:30", but also a single-digit hour like "2:30" ("set an
+  // alarm for 2:30", where "for" isn't a recognised time preposition). Routed
+  // through the same heuristic as everywhere else, so 1-6 still comes back
+  // ambiguous and 13-23 is read as 24-hour, rather than assuming every bare
+  // colon time is unambiguous 24-hour notation.
   if (!resolvedTime) {
-    const h24Pattern = /\b([01]\d|2[0-3]):([0-5]\d)\b/;
-    const h24Match = working.match(h24Pattern);
-    if (h24Match) {
-      resolvedTime  = toHHMM(parseInt(h24Match[1], 10), parseInt(h24Match[2], 10));
-      ambiguousTime = false;
-      explicitTime  = true; // 24h notation is never ambiguous about am/pm
-      working = working.replace(h24Match[0], ' ').trim();
+    const colonPattern = /\b([01]?\d|2[0-3]):([0-5]\d)\b/;
+    const colonMatch = working.match(colonPattern);
+    if (colonMatch) {
+      // A leading zero/one digit ("09:30", "16:00") reads as a deliberate,
+      // precise statement — trust it outright. A bare single digit ("2:30",
+      // from "for 2:30" where "for" isn't a recognised preposition) gets the
+      // same ambiguous-hour treatment as any other unqualified time.
+      const hasLeadingDigit = colonMatch[1].length === 2;
+      const parsed = parseTimeToken(`${colonMatch[1]}:${colonMatch[2]}`);
+      if (parsed) {
+        resolvedTime  = parsed.time;
+        ambiguousTime = parsed.ambiguous;
+        explicitTime  = parsed.explicit || hasLeadingDigit;
+        working = working.replace(colonMatch[0], ' ').trim();
+      }
     }
   }
 
@@ -797,7 +811,7 @@ function parseClause(clause, referenceDate) {
   // was removed ("my class is" once "at eight" is gone).
   const allPreps = [...TIME_PREPOSITIONS, ...DATE_PREPOSITIONS];
   const prepLeadPattern = new RegExp(`^\\b(?:${allPreps.join('|')})\\b\\s*`, 'i');
-  const prepTrailPattern = new RegExp(`\\s*\\b(?:${allPreps.join('|')}|is|was|are|am)\\b$`, 'i');
+  const prepTrailPattern = new RegExp(`\\s*\\b(?:${allPreps.join('|')}|is|was|are|am|for)\\b$`, 'i');
   let prevLength;
   do {
     prevLength = working.length;
@@ -854,9 +868,10 @@ function parseClause(clause, referenceDate) {
   const eventName = name || clause.trim();
   let category = classifyEvent(clause, eventName);
 
-  // Waking up isn't a presence or deadline event — there's no such thing as
-  // a buffer "before" waking up. The reminder is the wake time itself.
-  if (!category && /\bwake(?:\s+(?:up|me up))?\b/i.test(`${clause} ${eventName}`)) {
+  // Waking up — or a plain "set an alarm for X" — isn't a presence or
+  // deadline event. There's no such thing as a buffer "before" waking up or
+  // before a bare alarm; the reminder is that exact time.
+  if (!category && /\b(?:wake(?:\s+(?:up|me up))?|set\s+(?:an?\s+)?alarm|alarm\s+for)\b/i.test(`${clause} ${eventName}`)) {
     category = 'wake';
   }
 
