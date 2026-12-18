@@ -461,6 +461,60 @@ function splitClauses(text) {
   return parts;
 }
 
+/**
+ * Phrases that typically start a brand-new statement about a plan
+ * ("I have...", "I'm gonna...", "my maths class is...") rather than
+ * continuing the current one. Used to split a long run-on clause that has
+ * no comma/period/"and"/"then" between two distinct statements at all —
+ * common when someone types or pastes a whole day's plan in one breath.
+ */
+const RESTART_MARKER_PATTERN = /\b(?:i\s+have|i\s+need|i\s+got|i\s+am|i'm|i'll|i\s+will|we\s+have|we\s+need|my\s+\w+(?:\s+\w+){0,2}\s+is)\b/gi;
+
+/**
+ * Split a single clause into multiple statements wherever a restart marker
+ * appears — but only once the text *since the last split* already looks like
+ * a complete statement (has a time, or a recognisable activity/routine
+ * keyword). This is what tells apart two genuinely different back-to-back
+ * statements ("...wake up at 7am [NEW] my maths class is at eight") from a
+ * stutter/restart of the *same* statement ("I have to leave for my
+ * gardening [not yet complete, don't split] I have to [garbled] I have to
+ * leave for my gardening classes at 7" — stays one clause, same as before,
+ * so the existing name-shortening can still clean it up).
+ */
+function splitIntoStatements(text) {
+  const markers = [...text.matchAll(RESTART_MARKER_PATTERN)];
+  if (markers.length <= 1) return [text];
+
+  const looksComplete = (segment) =>
+    classifyEvent(segment, segment) !== null ||
+    isNonActionableRoutine(segment) ||
+    /\bwake\b/i.test(segment) ||
+    new RegExp(`\\b(?:${TIME_PREPOSITIONS.join('|')})\\s+\\d|\\d\\s*(?:am|pm)\\b|\\b(?:[1-9]|1[0-2])\\s+[0-5]\\d\\b`, 'i').test(segment);
+
+  const cutPoints = [0];
+  let lastCut = 0;
+  for (const marker of markers) {
+    const pos = marker.index;
+    if (pos - lastCut <= 3) continue; // right next to the last cut — not a real gap
+    if (looksComplete(text.slice(lastCut, pos))) {
+      cutPoints.push(pos);
+      lastCut = pos;
+    }
+    // else: this marker is just a restart within the same still-incomplete
+    // statement — keep accumulating instead of splitting here.
+  }
+  if (cutPoints.length <= 1) return [text];
+
+  const parts = [];
+  for (let i = 0; i < cutPoints.length; i += 1) {
+    const start = cutPoints[i];
+    const end = i + 1 < cutPoints.length ? cutPoints[i + 1] : text.length;
+    const part = text.slice(start, end).trim();
+    if (part) parts.push(part);
+  }
+  return parts;
+}
+
 // ─── Keyword Lists ────────────────────────────────────────────────────────────
 
 /**
@@ -876,7 +930,13 @@ export function parseText(rawText, referenceDate = new Date()) {
   // Normalise reference to start of day for date arithmetic
   const refDay = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
 
-  const clauses = splitClauses(normalizeSpokenNumbers(stripFillerWords(rawText)));
+  // Further split any clause that's really two+ statements run together with
+  // no comma/period/"and"/"then" at all between them (common when a whole
+  // day's plan is typed or pasted in one breath) — each top-level clause
+  // keeps its own group id so the merge step below only ever reunites pieces
+  // that came from the same original clause, never unrelated ones.
+  const clauses = splitClauses(normalizeSpokenNumbers(stripFillerWords(rawText)))
+    .flatMap((clause, groupId) => splitIntoStatements(clause).map((piece) => ({ piece, groupId })));
 
   // Track "last seen date" so it carries forward in a list like:
   // "tomorrow: dentist at 11, gym at 6"
@@ -886,9 +946,9 @@ export function parseText(rawText, referenceDate = new Date()) {
   // kept — held here until the next real event comes along to absorb it.
   let pendingFragment = null; // { date, time, ambiguous } | null
 
-  const kept = []; // { event, clause } tuples for real (named) events only
+  const kept = []; // { event, clause, groupId } tuples for real (named) events only
 
-  for (const clause of clauses) {
+  for (const { piece: clause, groupId } of clauses) {
     const event = parseClause(clause, refDay);
     const isBareFragment = event._isBareFragment;
     delete event._isBareFragment;
@@ -956,8 +1016,60 @@ export function parseText(rawText, referenceDate = new Date()) {
       inheritedDate = event.date;
     }
 
-    kept.push({ event, clause });
+    kept.push({ event, clause, groupId });
   }
+
+  // Statements split from the same original run-on clause (splitIntoStatements
+  // above) can turn out to describe the *same* activity restated or corrected
+  // mid-sentence, rather than two different ones — e.g. a stutter where
+  // "leave for my gardening" is said once, then corrected to "leave for my
+  // gardening classes at 7". Reunite any such pair: same group, same
+  // non-null category, and a shared real content word — keeping whichever
+  // has more resolved info and folding in anything the other one had.
+  const significantWords = (name) =>
+    new Set(name.toLowerCase().split(/\s+/).filter((w) => w.length >= 4 && !NAME_SKIP_WORDS.has(w)));
+
+  const removedIndices = new Set();
+  const groups = new Map();
+  kept.forEach((entry, idx) => {
+    if (!groups.has(entry.groupId)) groups.set(entry.groupId, []);
+    groups.get(entry.groupId).push(idx);
+  });
+
+  for (const indices of groups.values()) {
+    for (let a = 0; a < indices.length; a += 1) {
+      if (removedIndices.has(indices[a])) continue;
+      for (let b = a + 1; b < indices.length; b += 1) {
+        if (removedIndices.has(indices[b])) continue;
+        const eventA = kept[indices[a]].event;
+        const eventB = kept[indices[b]].event;
+        if (eventA.category === null || eventA.category !== eventB.category) continue;
+
+        const wordsA = significantWords(eventA.name);
+        const wordsB = significantWords(eventB.name);
+        const sharesContent = [...wordsB].some((w) => wordsA.has(w));
+        if (!sharesContent) continue;
+
+        const bIsMoreComplete = Boolean(eventB.time) && !eventA.time;
+        const winner = bIsMoreComplete ? eventB : eventA;
+        const loser = bIsMoreComplete ? eventA : eventB;
+
+        if (!winner.time && loser.time) {
+          winner.time = loser.time;
+          winner.ambiguous = winner.ambiguous || loser.ambiguous;
+        }
+        if (!winner.date && loser.date) winner.date = loser.date;
+        winner.missingInfo = winner.missingInfo.filter(
+          (f) => !((f === 'time' && winner.time) || (f === 'date' && winner.date))
+        );
+
+        kept[indices[a]].event = winner;
+        removedIndices.add(indices[b]);
+      }
+    }
+  }
+
+  const deduped = kept.filter((_, idx) => !removedIndices.has(idx));
 
   // Drop mundane routine chatter ("I'll take a bath at 8am") that was never
   // meant to become a reminder — only when it couldn't be classified as a
@@ -974,7 +1086,7 @@ export function parseText(rawText, referenceDate = new Date()) {
   // a dateless event defaults to today (or tomorrow, if its time already
   // passed today) rather than always stopping to ask. dateInferred lets the
   // UI show this was assumed, not stated, without blocking on it.
-  const results = kept
+  const results = deduped
     .filter(({ event, clause }) => {
       if (event.category !== null) return true;
       const wordCount = event.name.trim().split(/\s+/).length;
