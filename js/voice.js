@@ -1,16 +1,12 @@
-import { SAMPLE_WORDS, sampleTranscriptLines } from './config.js?v=4';
 import { processTranscript } from './intake.js?v=4';
-
-const sampleWords = SAMPLE_WORDS || sampleTranscriptLines || [];
 
 let isRecording = false;
 let recordTimer = null;
-let wordIdx = 0;
-let wordTimer = null;
 
 let recognition = null;
 let recognitionSupported = null; // null = not checked yet, true/false once known
 let finalTranscript = '';
+let noSpeechRetried = false;
 
 const VOICE_PANELS = {
   idle: 'voice-idle',
@@ -26,9 +22,18 @@ function setActiveVoicePanel(panelId) {
 }
 
 /**
+ * Status text shown in the top bar ("Ready", "Listening…", or a plain-English
+ * explanation when something goes wrong) so the user always knows what
+ * happened instead of the mic silently doing nothing.
+ */
+function setStatus(text) {
+  const el = document.getElementById('voice-status-txt');
+  if (el) el.textContent = text;
+}
+
+/**
  * Lazily create (or reuse) the browser's real speech-recognition engine.
- * Returns null when the browser has no support at all — callers fall back
- * to the illustrative demo animation rather than fabricating a transcript.
+ * Returns null when the browser has no support at all.
  */
 function getSpeechRecognition() {
   if (recognitionSupported === false) return null;
@@ -47,12 +52,49 @@ function getSpeechRecognition() {
   return recognition;
 }
 
+/**
+ * Explicitly ask for microphone access via getUserMedia before starting
+ * SpeechRecognition. This surfaces a precise, plain-English reason when the
+ * browser or OS blocks the mic, rather than SpeechRecognition failing later
+ * with an opaque error.
+ */
+async function requestMicAccess() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    return { ok: true }; // can't pre-check in this browser — let SpeechRecognition try
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((t) => t.stop());
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, name: err?.name };
+  }
+}
+
+// Kept short on purpose — the status bar is a single narrow line and clips
+// anything that wraps to a second line.
+function micErrorMessage(name) {
+  switch (name) {
+    case 'NotAllowedError':
+    case 'PermissionDeniedError':
+      return 'Mic blocked — check permissions';
+    case 'NotFoundError':
+    case 'DevicesNotFoundError':
+      return 'No microphone found';
+    case 'NotReadableError':
+      return 'Mic busy — close other apps';
+    case 'SecurityError':
+      return 'Mic blocked on this page';
+    default:
+      return 'Mic error — please type instead';
+  }
+}
+
 export function resetVoice() {
   isRecording = false;
   clearTimeout(recordTimer);
-  clearInterval(wordTimer);
-  wordIdx = 0;
   finalTranscript = '';
+  noSpeechRetried = false;
 
   if (recognition) {
     recognition.onresult = null;
@@ -62,6 +104,7 @@ export function resetVoice() {
   }
 
   setActiveVoicePanel(VOICE_PANELS.idle);
+  setStatus('Ready');
 
   const screen = document.getElementById('screen-voice');
   screen?.classList.remove('bg-recording');
@@ -78,11 +121,28 @@ export function resetVoice() {
   }
 }
 
-export function startRecording() {
+export async function startRecording() {
   if (isRecording) return;
   isRecording = true;
+  noSpeechRetried = false;
+
+  const sr = getSpeechRecognition();
+  if (!sr) {
+    isRecording = false;
+    setStatus('Voice unsupported — please type');
+    return;
+  }
+
+  const micCheck = await requestMicAccess();
+  if (!isRecording) return; // user navigated away or cancelled while awaiting permission
+  if (!micCheck.ok) {
+    isRecording = false;
+    setStatus(micErrorMessage(micCheck.name));
+    return;
+  }
 
   setActiveVoicePanel(VOICE_PANELS.recording);
+  setStatus('Listening…');
 
   const screen = document.getElementById('screen-voice');
   screen?.classList.remove('bg-main');
@@ -96,23 +156,6 @@ export function startRecording() {
   if (transcript) {
     transcript.textContent = '';
     transcript.classList.remove('visible');
-  }
-
-  const sr = getSpeechRecognition();
-
-  if (!sr) {
-    // No real speech recognition in this browser — keep the illustrative
-    // demo animation so the screen still feels alive, but never fabricate
-    // a plan from it: doProcessing() below only acts on real captured text.
-    wordIdx = 0;
-    wordTimer = setInterval(() => {
-      if (!transcript || wordIdx >= sampleWords.length) return;
-      transcript.textContent = sampleWords[wordIdx];
-      transcript.classList.add('visible');
-      wordIdx += 1;
-    }, 1000);
-    recordTimer = setTimeout(() => doProcessing(), 3500);
-    return;
   }
 
   finalTranscript = '';
@@ -134,12 +177,37 @@ export function startRecording() {
     }
   };
 
-  // Any recognition error (permission denied, no speech detected, network
-  // issue, …) just stops and processes whatever was captured so far — the
-  // user can always fall back to typing.
-  sr.onerror = () => doProcessing();
+  sr.onerror = (e) => {
+    const code = e?.error;
+
+    // Recoverable — a brief pause isn't a failure. Let the engine keep
+    // listening (or let onend restart it below) instead of giving up.
+    if (code === 'no-speech' || code === 'aborted') {
+      return;
+    }
+
+    isRecording = false;
+    const message = code === 'not-allowed' || code === 'service-not-allowed'
+      ? micErrorMessage('NotAllowedError')
+      : code === 'audio-capture'
+        ? 'Mic not capturing audio'
+        : code === 'network'
+          ? 'No connection — try again'
+          : 'Didn\'t catch that — retry';
+    setStatus(message);
+    doProcessing({ keepStatus: true });
+  };
+
   sr.onend = () => {
-    if (isRecording) doProcessing();
+    if (!isRecording) return;
+    // Continuous mode can still end itself after a silence timeout. If we
+    // haven't captured anything yet, give it one automatic retry before
+    // giving up — real pauses while thinking shouldn't kill the session.
+    if (!finalTranscript.trim() && !noSpeechRetried) {
+      noSpeechRetried = true;
+      try { sr.start(); return; } catch (e) { /* fall through to finish */ }
+    }
+    doProcessing();
   };
 
   try {
@@ -149,18 +217,27 @@ export function startRecording() {
   }
 }
 
-export function doProcessing() {
+export function doProcessing(opts = {}) {
   isRecording = false;
   clearTimeout(recordTimer);
-  clearInterval(wordTimer);
 
   if (recognition) {
     try { recognition.stop(); } catch (e) { /* already stopped */ }
   }
 
-  setActiveVoicePanel(VOICE_PANELS.processing);
-
   const screen = document.getElementById('screen-voice');
+
+  if (opts.keepStatus) {
+    // An error message is already showing in the status bar — go straight
+    // back to idle instead of a fake "thinking…" pause, and don't overwrite it.
+    finalTranscript = '';
+    screen?.classList.remove('bg-recording');
+    screen?.classList.add('bg-main');
+    setActiveVoicePanel(VOICE_PANELS.idle);
+    return;
+  }
+
+  setActiveVoicePanel(VOICE_PANELS.processing);
   screen?.classList.remove('bg-recording');
   screen?.classList.add('bg-main');
 
@@ -171,7 +248,8 @@ export function doProcessing() {
     if (captured) {
       processTranscript(captured);
     } else {
-      resetVoice();
+      setStatus('Didn\'t catch anything — retry');
+      setActiveVoicePanel(VOICE_PANELS.idle);
     }
   }, 900);
 }

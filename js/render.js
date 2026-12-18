@@ -381,6 +381,11 @@ export function renderConfirm(pendingEvents) {
     if (hasTime && !event.ambiguous && !hasCategory) {
       clarificationLines.push('Reminder timing unclassified — specify when to remind you');
     }
+    // Informational, not a warning — the date was assumed rather than stated,
+    // so it's worth a quiet note without blocking confirmation on it.
+    if (event.dateInferred && hasDate) {
+      clarificationLines.push(`Date assumed — ${formatEventDate(event.date)}`);
+    }
 
     const clarificationHtml = clarificationLines.length > 0
       ? `<p class="confirm-meta confirm-meta--clarify">${clarificationLines.map(escapeHtml).join('<br>')}</p>`

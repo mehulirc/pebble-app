@@ -155,7 +155,6 @@ const ROUTINE_NON_ACTIONABLE_PATTERNS = [
   /\bshav(?:e|ing)\b/i,
   /\bnap(?:ping)?\b/i,
   /\bsleep(?:ing)?\b/i,
-  /\bwake\s+up\b/i,
   /\brelax(?:ing)?\b/i,
   /\bmeditat(?:e|ing|ion)\b/i,
   /\bstretch(?:ing)?\b/i,
@@ -168,6 +167,18 @@ const ROUTINE_NON_ACTIONABLE_PATTERNS = [
 function isNonActionableRoutine(text) {
   const t = (text || '').toLowerCase();
   return ROUTINE_NON_ACTIONABLE_PATTERNS.some(re => re.test(t));
+}
+
+/**
+ * Strip standalone speech filler words ("um", "uh", "erm"…) that speech
+ * recognition often leaves in the transcript. Run once on the whole raw
+ * text before clause splitting.
+ */
+function stripFillerWords(text) {
+  return text
+    .replace(/\b(?:um+|uh+|erm+|hm+|mm+)\b/gi, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
 
 // ─── Date Resolution ──────────────────────────────────────────────────────────
@@ -278,6 +289,31 @@ function resolveRelativeDate(expr, ref) {
   return null;
 }
 
+/**
+ * Default date for an event that never got one explicitly or by inheritance.
+ * Assumes "today" unless a known event time has already passed today, in
+ * which case it rolls to "tomorrow" — e.g. saying "gym at 6" at 8pm clearly
+ * means tomorrow's 6, not one that already happened.
+ * @param {string|null} time - resolved "HH:MM", or null if also unknown
+ * @param {Date} now - actual current moment (not start-of-day)
+ * @returns {string} ISO date
+ */
+function resolveDefaultDate(time, now) {
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (!time) return toISODate(todayStart);
+
+  const [h, m] = time.split(':').map(Number);
+  const eventMinutes = h * 60 + m;
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+  if (eventMinutes <= nowMinutes) {
+    const tomorrow = new Date(todayStart);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return toISODate(tomorrow);
+  }
+  return toISODate(todayStart);
+}
+
 // ─── Time Resolution ──────────────────────────────────────────────────────────
 
 /**
@@ -292,8 +328,9 @@ function parseTimeToken(token) {
   if (t === 'noon' || t === 'midday') return { time: '12:00', ambiguous: false };
   if (t === 'midnight')               return { time: '00:00', ambiguous: false };
 
-  // Pattern: optional h(h), optional :mm, optional am/pm (with optional periods)
-  const m = t.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.?|p\.m\.?)?$/);
+  // Pattern: optional h(h), optional :mm or " mm" (speech-to-text often drops
+  // the colon, e.g. "9 30" for "9:30"), optional am/pm (with optional periods)
+  const m = t.match(/^(\d{1,2})(?:[:\s](\d{2}))?\s*(am|pm|a\.m\.?|p\.m\.?)?$/);
   if (!m) return null;
 
   let h = parseInt(m[1], 10);
@@ -376,6 +413,73 @@ const LEADING_STOP_WORDS = [
   'please', 'reminder',
 ];
 
+/**
+ * Nouns for activities/venues the app already recognises (reused from
+ * classifyEvent's own keyword sets). Used to anchor a short, clean name when
+ * the raw extracted name is long and noisy — e.g. real speech with stutters,
+ * restarts, or recognition glitches ("I have to leave for my gardening I
+ * have to [garbled] I have to leave for my gardening classes" → "Gardening
+ * classes").
+ */
+const NAME_ANCHOR_KEYWORDS = [
+  'dentist', 'doctor', 'orthodontist', 'therapist', 'physiotherapist', 'pediatrician',
+  'clinic', 'hospital', 'appointment', 'appointments', 'checkup', 'checkups',
+  'college', 'university', 'campus', 'school', 'office', 'workplace', 'gym', 'pool',
+  'studio', 'airport', 'station', 'salon', 'barber', 'lab', 'library',
+  'class', 'classes', 'lesson', 'lessons', 'training', 'practice', 'coaching',
+  'rehearsal', 'tutoring', 'session', 'sessions', 'swimming', 'yoga', 'pilates',
+  'dance', 'exam', 'exams', 'interview', 'conference', 'seminar', 'lecture',
+  'workshop', 'ceremony', 'wedding', 'concert', 'party', 'presentation', 'shift',
+  'flight', 'meeting', 'lunch', 'dinner', 'breakfast', 'brunch', 'coffee', 'drinks',
+  'assignment', 'invoice', 'report', 'form', 'application', 'project', 'slides',
+  'homework', 'bill', 'bills', 'rent', 'fee', 'fees', 'tax', 'taxes', 'fine', 'dues',
+];
+
+/**
+ * Words that stop the "grab a preceding modifier" walk below — pronouns,
+ * articles, and other glue words that would make a shortened name read oddly
+ * ("the classes" instead of "gardening classes").
+ */
+const NAME_SKIP_WORDS = new Set([
+  'i', 'to', 'a', 'an', 'the', 'my', 'our', 'your', 'his', 'her', 'their',
+  'have', 'has', 'had', 'need', 'needs', 'got', 'am', 'is', 'are', 'for',
+  'that', 'this', 'so', 'and', 'then', 'also', 'please',
+]);
+
+const NAME_SHORTEN_WORD_THRESHOLD = 6;
+
+/**
+ * When a name is long (garbled speech, repeated restarts), extract a short,
+ * clean phrase anchored on the last recognisable activity/venue noun instead
+ * of showing the whole run-on sentence. Short, already-clean names are left
+ * untouched. Only affects the *displayed* name — classification already ran
+ * on the full original text before this is applied.
+ */
+function extractConciseName(name) {
+  if (!name) return name;
+  const words = name.trim().split(/\s+/);
+  if (words.length <= NAME_SHORTEN_WORD_THRESHOLD) return name;
+
+  let anchorIdx = -1;
+  for (let i = 0; i < words.length; i += 1) {
+    const bare = words[i].toLowerCase().replace(/[^a-z]/g, '');
+    if (NAME_ANCHOR_KEYWORDS.includes(bare)) {
+      anchorIdx = i; // keep the LAST match — closest to how the user ended up restating it
+    }
+  }
+  if (anchorIdx === -1) return name; // no recognisable anchor — leave the full text alone
+
+  const picked = [words[anchorIdx]];
+  for (let i = anchorIdx - 1; i >= 0 && anchorIdx - i <= 2; i -= 1) {
+    const bare = words[i].toLowerCase().replace(/[^a-z]/g, '');
+    if (!bare || NAME_SKIP_WORDS.has(bare)) break;
+    picked.unshift(words[i]);
+  }
+
+  const shortened = picked.join(' ');
+  return shortened.charAt(0).toUpperCase() + shortened.slice(1);
+}
+
 // ─── Clause Parsing ───────────────────────────────────────────────────────────
 
 /**
@@ -402,7 +506,7 @@ function parseClause(clause, referenceDate) {
   // Pattern A: preposition + time
   // e.g. "at 9 AM", "by 12:30", "before 3pm", "by 5 p.m.", "at 5 a.m", "around noon"
   const timePrepPattern = new RegExp(
-    `\\b(${TIME_PREPOSITIONS.join('|')})\\s+(\\d{1,2}(?::\\d{2})?(?:\\s*(?:am|pm|a\\.m\\.?|p\\.m\\.?))?)(?=\\s|$|[,;.)!?])`,
+    `\\b(${TIME_PREPOSITIONS.join('|')})\\s+(\\d{1,2}(?:[:\\s]\\d{2})?(?:\\s*(?:am|pm|a\\.m\\.?|p\\.m\\.?))?)(?=\\s|$|[,;.)!?])`,
     'i'
   );
   const timePrepSpecial = new RegExp(
@@ -443,6 +547,28 @@ function parseClause(clause, referenceDate) {
       resolvedTime  = toHHMM(parseInt(h24Match[1], 10), parseInt(h24Match[2], 10));
       ambiguousTime = false;
       working = working.replace(h24Match[0], ' ').trim();
+    }
+  }
+
+  // Pattern D: last-resort bare "H MM" with no preposition/colon/meridiem at
+  // all — a common speech-to-text rendering of a spoken time ("nine thirty")
+  // when the connecting word (e.g. "at") got dropped or garbled. Only tried
+  // once everything else has failed, and only the last such pair in the
+  // clause counts (speech restarts tend to converge near the end).
+  if (!resolvedTime) {
+    const bareSpacedPattern = /\b([1-9]|1[0-2])\s+([0-5]\d)\b/g;
+    let lastMatch = null;
+    let m;
+    while ((m = bareSpacedPattern.exec(working)) !== null) {
+      lastMatch = m;
+    }
+    if (lastMatch) {
+      const parsed = parseTimeToken(`${lastMatch[1]} ${lastMatch[2]}`);
+      if (parsed) {
+        resolvedTime  = parsed.time;
+        ambiguousTime = parsed.ambiguous;
+        working = working.replace(lastMatch[0], ' ').trim();
+      }
     }
   }
 
@@ -501,13 +627,17 @@ function parseClause(clause, referenceDate) {
 
   // ── 3. Clean up the remaining text to form the event name ───────────────
 
-  // Remove date/time prepositions left dangling at start/end
+  // Remove date/time prepositions left dangling at the very start/end only
+  // (e.g. trailing "at" after its time was already removed) — NOT mid-phrase,
+  // where they're part of the meaning ("meeting with professor at college").
   const allPreps = [...TIME_PREPOSITIONS, ...DATE_PREPOSITIONS];
-  const prepTailPattern = new RegExp(
-    `(?:^|\\s)(${allPreps.join('|')})(?:\\s|$)`,
-    'gi'
-  );
-  working = working.replace(prepTailPattern, ' ').trim();
+  const prepLeadPattern = new RegExp(`^\\b(?:${allPreps.join('|')})\\b\\s*`, 'i');
+  const prepTrailPattern = new RegExp(`\\s*\\b(?:${allPreps.join('|')})\\b$`, 'i');
+  let prevLength;
+  do {
+    prevLength = working.length;
+    working = working.replace(prepLeadPattern, '').replace(prepTrailPattern, '').trim();
+  } while (working.length !== prevLength);
 
   // Remove common leading filler phrases (order matters: longer first)
   const sortedStops = [...LEADING_STOP_WORDS].sort((a, b) => b.length - a.length);
@@ -561,8 +691,12 @@ function parseClause(clause, referenceDate) {
   // listing them as their own nameless event.
   const isBareFragment = !name && Boolean(resolvedDate || resolvedTime);
 
+  // Shorten the displayed name only — classification above already used the
+  // full text, so a garbled/long name never affects presence/deadline detection.
+  const displayName = isBareFragment ? eventName : extractConciseName(eventName);
+
   return {
-    name:                  eventName,
+    name:                  displayName,
     date:                  resolvedDate,
     time:                  resolvedTime,
     ambiguous,
@@ -602,7 +736,7 @@ export function parseText(rawText, referenceDate = new Date()) {
   // Normalise reference to start of day for date arithmetic
   const refDay = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
 
-  const clauses = splitClauses(rawText);
+  const clauses = splitClauses(stripFillerWords(rawText));
 
   // Track "last seen date" so it carries forward in a list like:
   // "tomorrow: dentist at 11, gym at 6"
@@ -685,9 +819,22 @@ export function parseText(rawText, referenceDate = new Date()) {
   // Drop mundane routine chatter ("I'll take a bath at 8am") that was never
   // meant to become a reminder — only when it couldn't be classified as a
   // real presence/deadline event in the first place.
+  // Drop mundane routine chatter, then fill in a sensible default date for
+  // any event that never got one — a real conversation rarely repeats
+  // "tomorrow" before every single sentence, so an event with no date of its
+  // own defaults to today (or tomorrow, if its time has already passed
+  // today) rather than always stopping to ask. dateInferred lets the UI show
+  // this was assumed, not stated, without blocking on it.
   const results = kept
     .filter(({ event, clause }) => !(event.category === null && isNonActionableRoutine(`${clause} ${event.name}`)))
-    .map(({ event }) => event);
+    .map(({ event }) => {
+      if (!event.date) {
+        event.date = resolveDefaultDate(event.time, ref);
+        event.missingInfo = event.missingInfo.filter(f => f !== 'date');
+        event.dateInferred = true;
+      }
+      return event;
+    });
 
   return results;
 }
