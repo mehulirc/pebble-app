@@ -408,7 +408,7 @@ const LEADING_STOP_WORDS = [
   'there is', 'there\'s',
   'need to', 'have to', 'going to', "gonna",
   'got a', 'got an',
-  'a ', 'an ', 'the ',
+  'a ', 'an ', 'the ', 'to ',
   'my ', 'our ',
   'please', 'reminder',
 ];
@@ -667,13 +667,21 @@ function parseClause(clause, referenceDate) {
 
   // ── 5. Intelligent Reminder Timing ───────────────────────────────────────
   const eventName = name || clause.trim();
-  const category = classifyEvent(clause, eventName);
+  let category = classifyEvent(clause, eventName);
+
+  // Waking up isn't a presence or deadline event — there's no such thing as
+  // a buffer "before" waking up. The reminder is the wake time itself.
+  if (!category && /\bwake(?:\s+(?:up|me up))?\b/i.test(`${clause} ${eventName}`)) {
+    category = 'wake';
+  }
 
   let reminderOffsetMinutes = null;
   if (category === 'presence') {
     reminderOffsetMinutes = 30;
   } else if (category === 'deadline') {
     reminderOffsetMinutes = 15;
+  } else if (category === 'wake') {
+    reminderOffsetMinutes = 0;
   }
 
   // Only calculate reminderTime when both category and event time are confidently known

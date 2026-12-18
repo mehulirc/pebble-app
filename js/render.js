@@ -331,7 +331,10 @@ export function renderConfirm(pendingEvents) {
     const hasTime   = Boolean(timeLabel);
     const hasDate   = Boolean(event.date);
     const hasCategory = Boolean(event.category);
-    const hasReminder = Boolean(event.reminderTime && event.reminderOffsetMinutes);
+    // Note: reminderOffsetMinutes can legitimately be 0 (wake-up events fire
+    // at the stated time, not some buffer before it), so check for null/undefined
+    // rather than truthiness.
+    const hasReminder = Boolean(event.reminderTime) && event.reminderOffsetMinutes != null;
 
     // Time column:
     // - When a reminder exists, display the reminder time prominently as the main time.
@@ -347,7 +350,10 @@ export function renderConfirm(pendingEvents) {
     // Sub-label under the main time column
     let timeSubLabelHtml = '';
     if (hasReminder) {
-      timeSubLabelHtml = `<span class="confirm-time-sub" title="Reminder set ${event.reminderOffsetMinutes} minutes before event">Reminder</span>`;
+      const reminderTitle = event.reminderOffsetMinutes > 0
+        ? `Reminder set ${event.reminderOffsetMinutes} minutes before event`
+        : 'Reminder set for this exact time';
+      timeSubLabelHtml = `<span class="confirm-time-sub" title="${reminderTitle}">Reminder</span>`;
     } else if (hasTime && !event.ambiguous && !hasCategory) {
       timeSubLabelHtml = `<span class="confirm-time-sub confirm-time-sub--muted">no reminder</span>`;
     }
@@ -371,6 +377,8 @@ export function renderConfirm(pendingEvents) {
       badgeText  = '30m before';
     } else if (event.category === 'deadline') {
       badgeText  = '15m before';
+    } else if (event.category === 'wake') {
+      badgeText  = 'wake time';
     }
 
     // Inline clarification note shown below the event name
