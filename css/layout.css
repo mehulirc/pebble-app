@@ -277,6 +277,13 @@
   box-sizing: border-box;
 }
 
+/* Reused on the Confirm screen's "add something I missed" box — that screen
+   has no fixed-width orb layout to match, so let it fill the card width. */
+.confirm-add-bar {
+  max-width: none;
+  padding: 0;
+}
+
 .voice-input-pill {
   flex: 1;
   min-width: 0;

@@ -27,3 +27,15 @@ export function processTranscript(rawText) {
 
   goScreen('confirm', 3);
 }
+
+/**
+ * Parse one short phrase and add it to the existing pending events, for the
+ * "add something I missed" box on the Confirm screen — appends rather than
+ * replacing, and never navigates since the user is already there.
+ */
+export function appendMissedItem(rawText) {
+  if (!rawText || !rawText.trim()) return;
+  const parsed = parseText(rawText.trim(), new Date());
+  if (parsed.length === 0) return;
+  store.setPendingEvents([...store.getPendingEvents(), ...parsed]);
+}

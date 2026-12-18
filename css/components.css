@@ -573,7 +573,7 @@
 /* Confirm */
 .confirm-row {
   display: grid;
-  grid-template-columns: minmax(68px, auto) minmax(0, 1fr);
+  grid-template-columns: minmax(68px, auto) minmax(0, 1fr) auto;
   align-items: start;
   column-gap: 12px;
   width: 100%;
@@ -583,6 +583,29 @@
 
 .confirm-row:last-child {
   border-bottom: none;
+}
+
+.confirm-remove-btn {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(45, 31, 26, 0.18);
+  background: rgba(255, 255, 255, 0.5);
+  color: var(--soft-text);
+  font-size: 15px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.confirm-remove-btn:hover {
+  background: rgba(200, 80, 60, 0.12);
+  border-color: rgba(200, 80, 60, 0.3);
+  color: #b0402a;
 }
 
 .confirm-time-col {

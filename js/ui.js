@@ -1,6 +1,6 @@
 import { goScreen } from './navigation.js?v=4';
 import { store } from './store.js?v=4';
-import { processTranscript } from './intake.js?v=4';
+import { processTranscript, appendMissedItem } from './intake.js?v=4';
 
 export function initUI() {
   document.addEventListener('click', handleClick);
@@ -52,6 +52,20 @@ function confirmAlarms() {
   goScreen('alarms', 4);
 }
 
+/** Remove one card from the Confirm list — "this doesn't need a reminder". */
+function removePendingEvent(index) {
+  const current = store.getPendingEvents();
+  store.setPendingEvents(current.filter((_, i) => i !== index));
+}
+
+/** Parse the "add something I missed" box and append it to the Confirm list. */
+function submitMissedItem() {
+  const input = document.getElementById('confirm-add-input');
+  if (!input) return;
+  appendMissedItem(input.value);
+  input.value = '';
+}
+
 function handleInput(e) {
   const target = e.target;
   if (target?.id === 'onboarding-name' || target?.id === 'onboarding-waketime') {
@@ -95,6 +109,17 @@ function handleClick(e) {
 
     if (action === 'confirm-alarms') {
       confirmAlarms();
+      return;
+    }
+
+    if (action === 'remove-pending-event') {
+      const idx = parseInt(actionEl.dataset.index, 10);
+      if (!isNaN(idx)) removePendingEvent(idx);
+      return;
+    }
+
+    if (action === 'confirm-add-item') {
+      submitMissedItem();
       return;
     }
 
@@ -196,6 +221,14 @@ function handleKeydown(e) {
       e.preventDefault();
       submitTextInput();
       return;
+    }
+    return;
+  }
+
+  if (active?.id === 'confirm-add-input') {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      submitMissedItem();
     }
     return;
   }

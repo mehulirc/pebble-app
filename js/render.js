@@ -326,7 +326,7 @@ export function renderConfirm(pendingEvents) {
   }
 
   // ── Render each event row ──────────────────────────────────────────────────
-  container.innerHTML = events.map(event => {
+  container.innerHTML = events.map((event, index) => {
     const timeLabel = formatEventTime(event.time);
     const hasTime   = Boolean(timeLabel);
     const hasDate   = Boolean(event.date);
@@ -409,6 +409,7 @@ export function renderConfirm(pendingEvents) {
           <div class="confirm-task">${escapeHtml(event.name)}</div>
           <span class="confirm-badge ${escapeHtml(badgeClass)}">${escapeHtml(badgeText)}</span>${clarificationHtml ? `\n          ${clarificationHtml}` : ''}
         </div>
+        <button type="button" class="confirm-remove-btn" data-action="remove-pending-event" data-index="${index}" aria-label="Don't remind me about this" title="Don't remind me about this">&minus;</button>
       </div>`;
   }).join('');
 }
