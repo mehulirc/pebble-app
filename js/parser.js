@@ -553,6 +553,14 @@ function parseClause(clause, referenceDate) {
     reminderTime = subtractMinutesFromTime(resolvedTime, reminderOffsetMinutes);
   }
 
+  // A clause that resolved a date and/or time but left no real activity name
+  // behind (e.g. a clause that is just "tomorrow" or "at 5pm" on its own,
+  // which happens often when speech recognition inserts a pause/comma before
+  // or after the date/time) isn't a standalone event — it's a fragment that
+  // belongs to a neighbouring clause. parseText() merges these instead of
+  // listing them as their own nameless event.
+  const isBareFragment = !name && Boolean(resolvedDate || resolvedTime);
+
   return {
     name:                  eventName,
     date:                  resolvedDate,
@@ -562,6 +570,7 @@ function parseClause(clause, referenceDate) {
     category,
     reminderOffsetMinutes,
     reminderTime,
+    _isBareFragment:       isBareFragment,
   };
 }
 
@@ -599,29 +608,84 @@ export function parseText(rawText, referenceDate = new Date()) {
   // "tomorrow: dentist at 11, gym at 6"
   let inheritedDate = null;
 
-  const results = clauses
-    .map(clause => {
-      const event = parseClause(clause, refDay);
+  // A bare fragment ("tomorrow", "at 5pm") seen before any real event was
+  // kept — held here until the next real event comes along to absorb it.
+  let pendingFragment = null; // { date, time, ambiguous } | null
 
-      // Carry forward date from previous clause if this one has none but
-      // has a recognisable event name and time
-      if (!event.date && inheritedDate && event.name && event.name.length > 1) {
-        event.date = inheritedDate;
-        // Remove 'date' from missingInfo since we inherited it
+  const kept = []; // { event, clause } tuples for real (named) events only
+
+  for (const clause of clauses) {
+    const event = parseClause(clause, refDay);
+    const isBareFragment = event._isBareFragment;
+    delete event._isBareFragment;
+
+    if (isBareFragment) {
+      if (kept.length > 0) {
+        // Merge backward into the most recently kept real event
+        // (e.g. "I have guitar classes, tomorrow" or "..., at 5pm").
+        const prev = kept[kept.length - 1].event;
+        if (!prev.date && event.date) {
+          prev.date = event.date;
+          prev.ambiguous = prev.ambiguous || event.ambiguous;
+          prev.missingInfo = prev.missingInfo.filter(f => f !== 'date');
+          inheritedDate = prev.date;
+        }
+        if (!prev.time && event.time) {
+          prev.time = event.time;
+          prev.ambiguous = prev.ambiguous || event.ambiguous;
+          prev.missingInfo = prev.missingInfo.filter(f => f !== 'time');
+          if (prev.category && prev.time && !prev.ambiguous) {
+            prev.reminderTime = subtractMinutesFromTime(prev.time, prev.reminderOffsetMinutes);
+          }
+        }
+      } else {
+        // No real event yet — stash it for the next one that comes along
+        // (e.g. "tomorrow: dentist at 11, gym at 6").
+        pendingFragment = {
+          date: event.date || pendingFragment?.date || null,
+          time: event.time || pendingFragment?.time || null,
+          ambiguous: event.ambiguous || pendingFragment?.ambiguous || false,
+        };
+      }
+      continue; // never list a bare fragment as its own event
+    }
+
+    // Drop clauses that produced no usable name (e.g. empty punctuation fragments)
+    if (!event.name || event.name.length <= 1) continue;
+
+    // Consume any fragment seen before this event ("tomorrow, guitar classes")
+    if (pendingFragment) {
+      if (!event.date && pendingFragment.date) {
+        event.date = pendingFragment.date;
         event.missingInfo = event.missingInfo.filter(f => f !== 'date');
       }
-
-      if (event.date) {
-        inheritedDate = event.date;
+      if (!event.time && pendingFragment.time) {
+        event.time = pendingFragment.time;
+        event.ambiguous = event.ambiguous || pendingFragment.ambiguous;
+        event.missingInfo = event.missingInfo.filter(f => f !== 'time');
+        if (event.category && event.time && !event.ambiguous) {
+          event.reminderTime = subtractMinutesFromTime(event.time, event.reminderOffsetMinutes);
+        }
       }
+      pendingFragment = null;
+    }
 
-      return { event, clause };
-    })
-    // Drop clauses that produced no usable name (e.g. empty fragments)
-    .filter(({ event }) => event.name && event.name.length > 1)
-    // Drop mundane routine chatter ("I'll take a bath at 8am") that was never
-    // meant to become a reminder — only when it couldn't be classified as a
-    // real presence/deadline event in the first place.
+    // Carry forward date from previous clause if this one has none
+    if (!event.date && inheritedDate) {
+      event.date = inheritedDate;
+      event.missingInfo = event.missingInfo.filter(f => f !== 'date');
+    }
+    if (event.date) {
+      inheritedDate = event.date;
+    }
+
+    kept.push({ event, clause });
+  }
+
+  // Drop mundane routine chatter ("I'll take a bath at 8am") that was never
+  // meant to become a reminder — only when it couldn't be classified as a
+  // real presence/deadline event in the first place.
+  const results = kept
     .filter(({ event, clause }) => !(event.category === null && isNonActionableRoutine(`${clause} ${event.name}`)))
     .map(({ event }) => event);
 
