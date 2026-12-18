@@ -391,8 +391,8 @@ function resolveDefaultDate(time, now) {
 function parseTimeToken(token) {
   const t = token.trim().toLowerCase();
 
-  if (t === 'noon' || t === 'midday') return { time: '12:00', ambiguous: false };
-  if (t === 'midnight')               return { time: '00:00', ambiguous: false };
+  if (t === 'noon' || t === 'midday') return { time: '12:00', ambiguous: false, explicit: true };
+  if (t === 'midnight')               return { time: '00:00', ambiguous: false, explicit: true };
 
   // Pattern: optional h(h), optional :mm or " mm" (speech-to-text often drops
   // the colon, e.g. "9 30" for "9:30"), optional am/pm (with optional periods)
@@ -421,7 +421,11 @@ function parseTimeToken(token) {
     // h 7–11 → assume AM; h 12 → noon; h 13–23 → 24-h format; h 0 → midnight
   }
 
-  return { time: toHHMM(h, min), ambiguous };
+  // explicit = the speaker actually said am/pm (or used 24h/noon/midnight) —
+  // as opposed to a bare hour we merely guessed at. Only a guess should ever
+  // be revised later by day-sequence logic; something the user stated
+  // outright is never second-guessed.
+  return { time: toHHMM(h, min), ambiguous, explicit: Boolean(meridiem) || h >= 13 };
 }
 
 // ─── Sentence Splitting ───────────────────────────────────────────────────────
@@ -568,6 +572,10 @@ function parseClause(clause, referenceDate) {
   let resolvedDate   = null;
   let ambiguousTime  = false;
   let ambiguousDate  = false;
+  // True once the speaker actually said am/pm (or 24h/noon/midnight, or a
+  // "morning"/"evening" context word) — as opposed to a bare hour we merely
+  // guessed at. Only a guess gets revised later by day-sequence logic.
+  let explicitTime   = false;
 
   // ── 1. Extract explicit time ─────────────────────────────────────────────
 
@@ -588,6 +596,7 @@ function parseClause(clause, referenceDate) {
     if (parsed) {
       resolvedTime  = parsed.time;
       ambiguousTime = parsed.ambiguous;
+      explicitTime  = parsed.explicit;
       working = working.replace(timeMatch[0], ' ').trim();
     }
   }
@@ -602,6 +611,7 @@ function parseClause(clause, referenceDate) {
       if (parsed) {
         resolvedTime  = parsed.time;
         ambiguousTime = parsed.ambiguous;
+        explicitTime  = parsed.explicit;
         working = working.replace(bareMatch[0], ' ').trim();
       }
     }
@@ -614,6 +624,7 @@ function parseClause(clause, referenceDate) {
     if (h24Match) {
       resolvedTime  = toHHMM(parseInt(h24Match[1], 10), parseInt(h24Match[2], 10));
       ambiguousTime = false;
+      explicitTime  = true; // 24h notation is never ambiguous about am/pm
       working = working.replace(h24Match[0], ' ').trim();
     }
   }
@@ -635,6 +646,7 @@ function parseClause(clause, referenceDate) {
       if (parsed) {
         resolvedTime  = parsed.time;
         ambiguousTime = parsed.ambiguous;
+        explicitTime  = parsed.explicit;
         working = working.replace(lastMatch[0], ' ').trim();
       }
     }
@@ -701,12 +713,15 @@ function parseClause(clause, referenceDate) {
     if (h >= 1 && h <= 11) {
       if (/\bmorning\b/i.test(clause)) {
         ambiguousTime = false; // stored hour is already the AM reading
+        explicitTime  = true;  // a deliberate signal, not a guess — never revised later
       } else if (/\b(?:evening|night|tonight)\b/i.test(clause)) {
         resolvedTime = toHHMM(h + 12, parseInt(resolvedTime.split(':')[1], 10));
         ambiguousTime = false;
+        explicitTime  = true;
       } else if (/\bafternoon\b/i.test(clause) && h <= 6) {
         resolvedTime = toHHMM(h + 12, parseInt(resolvedTime.split(':')[1], 10));
         ambiguousTime = false;
+        explicitTime  = true;
       }
     }
   }
@@ -821,6 +836,7 @@ function parseClause(clause, referenceDate) {
     reminderOffsetMinutes,
     reminderTime,
     _isBareFragment:       isBareFragment,
+    _timeExplicit:         explicitTime,
   };
 }
 
@@ -883,6 +899,7 @@ export function parseText(rawText, referenceDate = new Date()) {
         if (!prev.time && event.time) {
           prev.time = event.time;
           prev.ambiguous = prev.ambiguous || event.ambiguous;
+          prev._timeExplicit = event._timeExplicit;
           prev.missingInfo = prev.missingInfo.filter(f => f !== 'time');
           if (prev.category && prev.time && !prev.ambiguous) {
             prev.reminderTime = subtractMinutesFromTime(prev.time, prev.reminderOffsetMinutes);
@@ -895,6 +912,7 @@ export function parseText(rawText, referenceDate = new Date()) {
           date: event.date || pendingFragment?.date || null,
           time: event.time || pendingFragment?.time || null,
           ambiguous: event.ambiguous || pendingFragment?.ambiguous || false,
+          explicit: event.time ? event._timeExplicit : (pendingFragment?.explicit || false),
         };
       }
       continue; // never list a bare fragment as its own event
@@ -912,6 +930,7 @@ export function parseText(rawText, referenceDate = new Date()) {
       if (!event.time && pendingFragment.time) {
         event.time = pendingFragment.time;
         event.ambiguous = event.ambiguous || pendingFragment.ambiguous;
+        event._timeExplicit = pendingFragment.explicit;
         event.missingInfo = event.missingInfo.filter(f => f !== 'time');
         if (event.category && event.time && !event.ambiguous) {
           event.reminderTime = subtractMinutesFromTime(event.time, event.reminderOffsetMinutes);
@@ -962,6 +981,34 @@ export function parseText(rawText, referenceDate = new Date()) {
       }
       return event;
     });
+
+  // Resolve same-day times that were only guessed (never ones the speaker
+  // stated outright) using the fact that someone narrating their day lists
+  // things in the order they happen: "wake up 5:30am, exam 8am, submission
+  // at 5, meeting at 8:30" obviously means the day keeps moving forward, so
+  // a guessed hour that would otherwise land at or before the previous
+  // event almost certainly means the next time that hour occurs — 12 hours
+  // later — not a jump backwards into the morning.
+  const runningMinutesByDate = new Map();
+  for (const event of results) {
+    if (event.time) {
+      const [h, m] = event.time.split(':').map(Number);
+      let minutes = h * 60 + m;
+      const running = runningMinutesByDate.get(event.date);
+
+      if (!event._timeExplicit && running != null && minutes <= running && minutes + 720 < 1440) {
+        minutes += 720;
+        event.time = toHHMM(Math.floor(minutes / 60), minutes % 60);
+        event.ambiguous = false;
+        if (event.category && event.reminderOffsetMinutes != null) {
+          event.reminderTime = subtractMinutesFromTime(event.time, event.reminderOffsetMinutes);
+        }
+      }
+
+      runningMinutesByDate.set(event.date, minutes);
+    }
+    delete event._timeExplicit;
+  }
 
   return results;
 }
