@@ -51,22 +51,8 @@ const DEFAULT_STATE = {
       icon: 'pill',
       enabled: true,
     },
-    {
-      id: 'alarm-today-1',
-      time: '8:20',
-      label: 'Leave for college',
-      category: 'today',
-      icon: 'arrow',
-      enabled: true,
-    },
-    {
-      id: 'alarm-today-2',
-      time: '11:45',
-      label: 'Submission reminder',
-      category: 'today',
-      icon: 'file',
-      enabled: true,
-    },
+    // No seeded "today" alarms — that section should only ever contain
+    // things the user actually said, never placeholder/demo data.
   ],
   memory: {
     habits: [
@@ -80,54 +66,9 @@ const DEFAULT_STATE = {
       { id: 'f-2', title: 'Medicine', meta: 'static · daily', time: '8:30 AM' },
     ],
   },
-  history: [
-    {
-      id: 'hist-1',
-      date: 'Today, 22 May',
-      countText: '5 alarms set',
-      transcript: 'okay tomorrow I need to reach college by 9 and I have a submission at 12',
-      alarms: [
-        { time: '7:00', label: 'Wake up', badge: 'daily', isHabit: true },
-        { time: '7:15', label: 'Wake up again', badge: 'learned' },
-        { time: '8:20', label: 'Leave for college', badge: 'from you' },
-        { time: '11:45', label: 'Submission reminder', badge: 'from you' },
-        { time: '8:30', label: 'Medicine', badge: 'daily', isHabit: true },
-      ],
-    },
-    {
-      id: 'hist-2',
-      date: 'Yesterday, 21 May',
-      countText: '3 alarms set',
-      transcript: 'I have a dentist at 11 and need to leave by 10:30',
-      alarms: [
-        { time: '7:00', label: 'Wake up', badge: 'daily', isHabit: true },
-        { time: '10:15', label: 'Leave for dentist', badge: 'from you' },
-        { time: '8:30', label: 'Medicine', badge: 'daily', isHabit: true },
-      ],
-    },
-    {
-      id: 'hist-3',
-      date: '20 May',
-      countText: '4 alarms set',
-      transcript: 'morning meeting at 9, lunch with mom at 1, gym at 6',
-      alarms: [
-        { time: '7:00', label: 'Wake up', badge: 'daily', isHabit: true },
-        { time: '8:30', label: 'Leave for meeting', badge: 'from you' },
-        { time: '12:30', label: 'Lunch reminder', badge: 'from you' },
-        { time: '17:45', label: 'Leave for gym', badge: 'from you' },
-      ],
-    },
-    {
-      id: 'hist-4',
-      date: '19 May',
-      countText: '2 alarms set',
-      transcript: 'nothing special tomorrow, just college at the usual time',
-      alarms: [
-        { time: '7:00', label: 'Wake up', badge: 'daily', isHabit: true },
-        { time: '8:20', label: 'Leave for college', badge: 'learned' },
-      ],
-    },
-  ],
+  // No seeded conversation history — like alarms, this should only ever
+  // reflect sessions the user actually had, never placeholder/demo data.
+  history: [],
 };
 
 class Store {

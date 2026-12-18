@@ -38,7 +38,7 @@
 .screen-body--alarms {
   padding: 16px 24px 28px;
   gap: 16px;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 .screen-body--settings {
