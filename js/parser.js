@@ -94,12 +94,19 @@ export function classifyEvent(fullClause, eventName) {
 
   // 1. DEADLINE / COMPLETION ACTIONS
   // Prioritised when the primary action verb or intent is a submission/payment/completion
+  // "submission" used only as a time-reference for something else ("after
+  // submission I'll have snacks" is about the snacks, not a task) should
+  // never trigger the deadline patterns below.
+  const submissionIsJustATimeMarker = /\b(?:after|before)\s+(?:my\s+|the\s+|a\s+)?submissions?\b/i.test(text);
+
   const isDeadlineAction =
     // Name starts with or is centered on a deadline action verb:
-    /^(?:submit|submitting|submissions?|hand\s+in|turn\s+in|upload|uploading|file|filing|pay|paying|payment|send|sending|email|emailing|finish|finishing|complete|completing)\b/i.test(name) ||
+    (/^(?:submit|submitting|submissions?)\b/i.test(name) ? !submissionIsJustATimeMarker :
+      /^(?:hand\s+in|turn\s+in|upload|uploading|file|filing|pay|paying|payment|send|sending|email|emailing|finish|finishing|complete|completing)\b/i.test(name)) ||
     // Clause contains explicit submission/turn-in/upload actions (plural included —
     // "I have some submissions to make" should count just as much as "submit the form"):
-    /\b(?:submit|submitting|submissions?|hand\s+in|turn\s+in|upload|uploading)\b/i.test(text) ||
+    (/\b(?:submit|submitting|submissions?|hand\s+in|turn\s+in|upload|uploading)\b/i.test(text) &&
+      !submissionIsJustATimeMarker) ||
     // Financial payment deadlines:
     /\b(?:pay|paying|payment)\s+(?:[\w]+\s+){0,2}?(?:bill|bills|rent|fee|fees|tax|taxes|fine|dues|invoice)\b/i.test(text) ||
     // Document sending/submission:
@@ -168,6 +175,7 @@ const ROUTINE_NON_ACTIONABLE_PATTERNS = [
   /\bmoisturi[sz](?:e|ing)\b/i,
   /\bscroll(?:ing)?\s+(?:through\s+)?(?:my\s+)?phone\b/i,
   /\bwatch(?:ing)?\s+(?:tv|television|netflix|a\s+movie|a\s+show)\b/i,
+  /\bsnacks?\b/i,
   // Vague transitional filler, not a schedulable task on its own. Gated by
   // the same short-name check as everything above, so this never swallows a
   // longer clause that happens to mention "back" in passing.
