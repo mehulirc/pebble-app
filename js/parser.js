@@ -107,7 +107,12 @@ export function classifyEvent(fullClause, eventName) {
     // Completion of tasks/applications:
     /\b(?:complete|completing|finish|finishing)\s+(?:[\w]+\s+){0,2}?(?:application|form|assignment|report|paper|project|slides|homework)\b/i.test(text) ||
     // Explicit deadline terminology:
-    /\b(?:due|deadline)\b/i.test(text);
+    /\b(?:due|deadline)\b/i.test(text) ||
+    // Remote/online meetings — nothing to travel to, just join from where you
+    // already are, so they get the same short (15 min) buffer as a deadline
+    // rather than the "leave the house" 30-minute one:
+    /\b(?:online|virtual|video|zoom|teams|google\s+meet)\s+(?:meet(?:ing)?|call|session)\b/i.test(text) ||
+    /\b(?:video\s*call|conference\s*call|phone\s*call)\b/i.test(text);
 
   if (isDeadlineAction) {
     return 'deadline';
@@ -163,6 +168,10 @@ const ROUTINE_NON_ACTIONABLE_PATTERNS = [
   /\bmoisturi[sz](?:e|ing)\b/i,
   /\bscroll(?:ing)?\s+(?:through\s+)?(?:my\s+)?phone\b/i,
   /\bwatch(?:ing)?\s+(?:tv|television|netflix|a\s+movie|a\s+show)\b/i,
+  // Vague transitional filler, not a schedulable task on its own. Gated by
+  // the same short-name check as everything above, so this never swallows a
+  // longer clause that happens to mention "back" in passing.
+  /\b(?:come|go|get|be)\s+back\b/i,
 ];
 
 function isNonActionableRoutine(text) {
@@ -247,6 +256,10 @@ const RELATIVE_DATE_OFFSETS = {
   'this morning':       0,
   'this afternoon':     0,
   'tomorrow':           1,
+  'tomorrow morning':   1,
+  'tomorrow afternoon': 1,
+  'tomorrow evening':   1,
+  'tomorrow night':     1,
   'tomorow':            1,
   'tommorow':           1,
   'tommorrow':          1,
@@ -680,6 +693,24 @@ function parseClause(clause, referenceDate) {
     }
   }
 
+  // ── 2b. Use "morning"/"evening"/"night" context to resolve an ambiguous
+  //        bare hour instead of asking — "wake up at 5:30" said alongside
+  //        "tomorrow morning" obviously means 5:30 AM, not "could be PM".
+  if (ambiguousTime && resolvedTime) {
+    const [h] = resolvedTime.split(':').map(Number);
+    if (h >= 1 && h <= 11) {
+      if (/\bmorning\b/i.test(clause)) {
+        ambiguousTime = false; // stored hour is already the AM reading
+      } else if (/\b(?:evening|night|tonight)\b/i.test(clause)) {
+        resolvedTime = toHHMM(h + 12, parseInt(resolvedTime.split(':')[1], 10));
+        ambiguousTime = false;
+      } else if (/\bafternoon\b/i.test(clause) && h <= 6) {
+        resolvedTime = toHHMM(h + 12, parseInt(resolvedTime.split(':')[1], 10));
+        ambiguousTime = false;
+      }
+    }
+  }
+
   // ── 3. Clean up the remaining text to form the event name ───────────────
 
   // Remove date/time prepositions left dangling at the very start/end only
@@ -718,6 +749,20 @@ function parseClause(clause, referenceDate) {
   // Capitalise first letter
   if (name) {
     name = name.charAt(0).toUpperCase() + name.slice(1);
+  }
+
+  // A clause that's nothing but a bare 1-2 digit number ("5") isn't a real
+  // event — it's almost always a stray time that got cut off into its own
+  // clause by a misplaced pause/period, e.g. "submission at. 5." Treat it as
+  // an (ambiguous AM/PM) time fragment to merge into a neighbour, instead of
+  // silently dropping it as meaningless.
+  if (!resolvedTime && !resolvedDate && /^\d{1,2}$/.test(name)) {
+    const bareHour = parseInt(name, 10);
+    if (bareHour <= 23) {
+      resolvedTime = toHHMM(bareHour, 0);
+      ambiguousTime = bareHour >= 1 && bareHour <= 12;
+      name = '';
+    }
   }
 
   // ── 4. Build missingInfo list ────────────────────────────────────────────
