@@ -316,6 +316,15 @@
   color: rgba(45, 31, 26, 0.45);
 }
 
+/* Used on the Confirm screen's "add something I missed" box, which has no
+   leading icon to balance against, so the text reads better centred. */
+.voice-input-field--center {
+  text-align: center;
+}
+.voice-input-field--center::placeholder {
+  text-align: center;
+}
+
 /* Keep the bare inline-SVG mic icon from collapsing and ensure it stays centred */
 .voice-input-pill > svg {
   flex-shrink: 0;
