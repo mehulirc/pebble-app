@@ -46,6 +46,7 @@ function confirmAlarms() {
       category: 'today',
       icon,
       enabled: true,
+      date: ev.date || null,
     });
   });
 

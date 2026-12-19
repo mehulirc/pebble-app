@@ -10,6 +10,15 @@
 
 const STORAGE_KEY = 'pebble_app_data_v1';
 
+// Date.now() alone collides when several items are created in the same
+// millisecond (e.g. confirming a multi-event plan adds alarms in a tight
+// loop) — a trailing counter guarantees every generated ID is unique.
+let idCounter = 0;
+function uniqueId(prefix) {
+  idCounter += 1;
+  return `${prefix}-${Date.now()}-${idCounter}`;
+}
+
 // Default initial data matching the Pebble design
 const DEFAULT_STATE = {
   lastSubmittedText: null,
@@ -237,16 +246,29 @@ class Store {
 
   addAlarm(alarmData) {
     const newAlarm = {
-      id: alarmData.id || `alarm-${Date.now()}`,
+      id: alarmData.id || uniqueId('alarm'),
       time: alarmData.time || '7:00',
       label: alarmData.label || 'Alarm',
       category: alarmData.category || 'today',
       icon: alarmData.icon || 'clock',
       enabled: alarmData.enabled !== false,
+      // ISO "YYYY-MM-DD" the alarm is actually for — only meaningful for
+      // one-time "today" alarms (daily ones recur regardless of date).
+      // Lets the clock watcher avoid firing/expiring a future-dated plan
+      // early, and clean up past ones instead of leaving them forever.
+      date: alarmData.date || null,
     };
     this.state.alarms.push(newAlarm);
     this._notify();
     return newAlarm;
+  }
+
+  removeAlarm(alarmId) {
+    const idx = this.state.alarms.findIndex((a) => a.id === alarmId);
+    if (idx === -1) return false;
+    this.state.alarms.splice(idx, 1);
+    this._notify();
+    return true;
   }
 
   /**
@@ -273,6 +295,9 @@ class Store {
     if (alarm) {
       const t = new Date(Date.now() + minutes * 60000);
       alarm.time = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+      // Recompute the date too — a snooze across midnight should still land
+      // on the right day, not get pruned as "yesterday" a moment later.
+      alarm.date = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
       alarm.lastFiredOn = null;
       alarm.enabled = true;
       this._notify();
@@ -282,7 +307,7 @@ class Store {
 
   addHistorySession(sessionData) {
     const session = {
-      id: sessionData.id || `hist-${Date.now()}`,
+      id: sessionData.id || uniqueId('hist'),
       date: sessionData.date || 'Today',
       countText: sessionData.countText || 'Plan noted',
       transcript: sessionData.transcript || '',
