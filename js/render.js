@@ -245,6 +245,11 @@ export function renderSettings(profile, settings) {
     snoozeEl.textContent = settings.snoozeBuffer || '15 min';
   }
 
+  const toneEl = document.getElementById('settings-tone');
+  if (toneEl) {
+    toneEl.textContent = settings.alarmTone || 'Soft chime';
+  }
+
   const skipToggle = document.getElementById('setting-toggle-skip');
   if (skipToggle) {
     const isOn = Boolean(settings.skipRoutineReminders);
@@ -414,6 +419,15 @@ export function renderConfirm(pendingEvents) {
   }).join('');
 }
 
+export function renderRinging(settings) {
+  const snoozeBtn = document.getElementById('ringing-snooze-btn');
+  if (snoozeBtn) {
+    const mins = parseInt(settings?.snoozeBuffer, 10);
+    const validMins = !isNaN(mins) && mins > 0 ? mins : 15;
+    snoozeBtn.textContent = `Snooze ${validMins} min`;
+  }
+}
+
 /**
  * Master render function that updates all screens according to the state
  */
@@ -426,6 +440,7 @@ export function renderAll(state) {
   renderMemory(state.memory);
   renderHistory(state.history);
   renderSettings(state.profile, state.settings);
+  renderRinging(state.settings);
   renderConfirm(state.pendingEvents);
 }
 

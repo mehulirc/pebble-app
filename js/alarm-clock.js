@@ -3,8 +3,8 @@
  * missing before: store.addAlarm() only ever added entries to a list, with
  * nothing anywhere checking "is it time yet?". This module is that check.
  */
-import { store } from './store.js?v=4';
-import { goScreen } from './navigation.js?v=4';
+import { store } from './store.js?v=5';
+import { goScreen } from './navigation.js?v=5';
 
 const CHECK_INTERVAL_MS = 15000;
 
@@ -91,20 +91,34 @@ function fireAlarm(alarm, today) {
   notifyIfPermitted(alarm);
 }
 
-/** Short repeating beep via Web Audio — no external audio asset needed. */
-function playBeep() {
+function triggerNote(type, freq, startOffset, duration, peakGain) {
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  const start = audioCtx.currentTime + startOffset;
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(peakGain, start + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(start);
+  osc.stop(start + duration + 0.04);
+}
+
+/** Synthesize the selected Web Audio tone — no external audio asset needed. */
+export function previewAlarmTone(toneName = store.getSettings().alarmTone) {
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = 880;
-    gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.2, audioCtx.currentTime + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.35);
-    osc.connect(gain).connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + 0.4);
+    if (toneName === 'Warm bell') {
+      triggerNote('triangle', 523.25, 0, 0.45, 0.22);
+      triggerNote('triangle', 659.25, 0.16, 0.45, 0.16);
+    } else if (toneName === 'Gentle pulse') {
+      triggerNote('sine', 440, 0, 0.2, 0.18);
+      triggerNote('sine', 440, 0.26, 0.2, 0.18);
+    } else {
+      // "Soft chime" (default)
+      triggerNote('sine', 880, 0, 0.35, 0.2);
+    }
   } catch (e) {
     // Audio can fail (no user gesture yet, unsupported browser, …) — the
     // Ringing screen and notification are the real signal; sound is a bonus.
@@ -113,8 +127,8 @@ function playBeep() {
 
 function startBeeping() {
   stopBeeping();
-  playBeep();
-  beepTimer = setInterval(playBeep, 1500);
+  previewAlarmTone();
+  beepTimer = setInterval(() => previewAlarmTone(), 1500);
 }
 
 function stopBeeping() {
@@ -141,8 +155,12 @@ export function setPreviewRingingAlarm(alarmId) {
   currentRingingAlarmId = alarmId;
 }
 
-export function snoozeCurrentAlarm(minutes = 15) {
-  if (currentRingingAlarmId) store.snoozeAlarm(currentRingingAlarmId, minutes);
+export function snoozeCurrentAlarm(minutes) {
+  const configured = parseInt(store.getSettings().snoozeBuffer, 10);
+  const snoozeMins = typeof minutes === 'number' && !isNaN(minutes)
+    ? minutes
+    : (!isNaN(configured) && configured > 0 ? configured : 15);
+  if (currentRingingAlarmId) store.snoozeAlarm(currentRingingAlarmId, snoozeMins);
   stopRinging();
 }
 

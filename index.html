@@ -6,7 +6,7 @@
   <title>Pebble – Conversational Alarm App</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Lora:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/main.css?v=3">
+  <link rel="stylesheet" href="css/main.css?v=5">
 </head>
 <body>
 
@@ -443,7 +443,7 @@
           </div>
         </div>
         <div class="btn-grid-2">
-          <button type="button" class="cta-btn ghost cta-btn--compact" data-action="snooze-alarm">Snooze 15 min</button>
+          <button id="ringing-snooze-btn" type="button" class="cta-btn ghost cta-btn--compact" data-action="snooze-alarm">Snooze 15 min</button>
           <button type="button" class="cta-btn cta-btn--compact" data-action="dismiss-alarm">Dismiss</button>
         </div>
       </div>
@@ -596,9 +596,9 @@
         </div>
       </div>
       <div class="glass-card-dark glass-card--settings">
-        <div class="settings-row"><span class="settings-row-label">Default wake time</span><span id="settings-waketime" class="settings-row-value settings-row-value--accent">7:00 AM</span></div>
-        <div class="settings-row"><span class="settings-row-label">Snooze buffer</span><span id="settings-snooze" class="settings-row-value">15 min</span></div>
-        <div class="settings-row"><span class="settings-row-label">Alarm tone</span><span class="settings-row-value">Soft chime</span></div>
+        <div class="settings-row settings-row--clickable" data-action="edit-waketime"><span class="settings-row-label">Default wake time</span><span id="settings-waketime" class="settings-row-value settings-row-value--accent">7:00 AM</span><input id="settings-waketime-input" type="text" class="settings-inline-input" style="display:none;" aria-label="Default wake time"></div>
+        <div class="settings-row settings-row--clickable" data-action="cycle-snooze"><span class="settings-row-label">Snooze buffer</span><span id="settings-snooze" class="settings-row-value">15 min</span></div>
+        <div class="settings-row settings-row--clickable" data-action="cycle-tone"><span class="settings-row-label">Alarm tone</span><span id="settings-tone" class="settings-row-value">Soft chime</span></div>
         <div class="settings-row"><span class="settings-row-label">Skip routine reminders</span><div id="setting-toggle-skip" class="toggle on" data-action="toggle-setting" data-setting-key="skipRoutineReminders" role="switch" aria-checked="true"></div></div>
         <div class="settings-row"><span class="settings-row-label">Evening check-ins</span><div id="setting-toggle-checkins" class="toggle on" data-action="toggle-setting" data-setting-key="eveningCheckIns" role="switch" aria-checked="true"></div></div>
       </div>
@@ -617,6 +617,6 @@
   <p id="screen-label" class="prototype-footer__label">Screen 1 · Onboarding</p>
 </footer>
 
-<script type="module" src="js/main.js?v=4"></script>
+<script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>

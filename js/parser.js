@@ -924,19 +924,21 @@ function parseClause(clause, referenceDate) {
  *
  * @param {string} rawText        – The user's typed/spoken plan.
  * @param {Date}   [referenceDate] – The "today" anchor. Defaults to new Date().
+ * @param {object} [options]       – Optional parser settings (`skipRoutineReminders`).
  * @returns {Array<{
  *   name:                  string,
  *   date:                  string | null,
  *   time:                  string | null,
  *   ambiguous:             boolean,
  *   missingInfo:           string[],
- *   category:              'presence' | 'deadline' | null,
+ *   category:              'presence' | 'deadline' | 'wake' | null,
  *   reminderOffsetMinutes: number | null,
  *   reminderTime:          string | null,
  * }>}
  */
-export function parseText(rawText, referenceDate = new Date()) {
+export function parseText(rawText, referenceDate = new Date(), options = {}) {
   if (!rawText || typeof rawText !== 'string') return [];
+  const { skipRoutineReminders = true } = options;
 
   const ref = referenceDate instanceof Date && !isNaN(referenceDate)
     ? referenceDate
@@ -1103,7 +1105,7 @@ export function parseText(rawText, referenceDate = new Date()) {
   // UI show this was assumed, not stated, without blocking on it.
   const results = deduped
     .filter(({ event, clause }) => {
-      if (event.category !== null) return true;
+      if (!skipRoutineReminders || event.category !== null) return true;
       const wordCount = event.name.trim().split(/\s+/).length;
       if (wordCount > NAME_SHORTEN_WORD_THRESHOLD) return true; // too long to be "just" routine chatter
       return !isNonActionableRoutine(`${clause} ${event.name}`);

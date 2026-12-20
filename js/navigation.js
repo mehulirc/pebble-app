@@ -1,5 +1,5 @@
-import { SCREEN_MAP, SCREEN_LABELS, screenMap, screenLabels } from './config.js?v=4';
-import { updateHomeGreeting } from './greeting.js?v=4';
+import { SCREEN_MAP, SCREEN_LABELS, screenMap, screenLabels } from './config.js?v=5';
+import { updateHomeGreeting } from './greeting.js?v=5';
 
 const screens = SCREEN_MAP || screenMap;
 const labels = SCREEN_LABELS || screenLabels;
@@ -40,6 +40,6 @@ export function goScreen(key, btnOrIndex) {
 
   if (key === 'home') updateHomeGreeting();
   if (key === 'voice') {
-    import('./voice.js?v=4').then((m) => m.resetVoice());
+    import('./voice.js?v=5').then((m) => m.resetVoice());
   }
 }

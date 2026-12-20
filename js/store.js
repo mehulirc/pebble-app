@@ -19,6 +19,50 @@ function uniqueId(prefix) {
   return `${prefix}-${Date.now()}-${idCounter}`;
 }
 
+/**
+ * Parse a human wake-time string ("7:00 AM", "6:30 pm", "07:15", "19:30")
+ * into minutes since midnight, or null if unrecognizable.
+ */
+export function parseTimeLabelToMinutes(label) {
+  if (!label || typeof label !== 'string') return null;
+  const m = label.trim().toLowerCase().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.?|p\.m\.?)?$/);
+  if (!m) return null;
+  let h = parseInt(m[1], 10);
+  const min = m[2] ? parseInt(m[2], 10) : 0;
+  const meridiem = m[3] ? m[3].replace(/\./g, '') : null;
+  if (h > 23 || min > 59) return null;
+  if (meridiem === 'am') {
+    if (h === 12) h = 0;
+  } else if (meridiem === 'pm') {
+    if (h > 12) return null;
+    if (h !== 12) h += 12;
+  }
+  if (h > 23) return null;
+  return h * 60 + min;
+}
+
+function formatMinutes24(totalMinutes) {
+  const wrapped = ((totalMinutes % 1440) + 1440) % 1440;
+  const h = Math.floor(wrapped / 60);
+  const m = wrapped % 60;
+  return `${h}:${String(m).padStart(2, '0')}`;
+}
+
+function formatMinutes12(totalMinutes) {
+  const wrapped = ((totalMinutes % 1440) + 1440) % 1440;
+  const h24 = Math.floor(wrapped / 60);
+  const m = wrapped % 60;
+  const meridiem = h24 >= 12 ? 'PM' : 'AM';
+  let h12 = h24 % 12;
+  if (h12 === 0) h12 = 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${meridiem}`;
+}
+
+function parseSnoozeMinutes(snoozeBuffer) {
+  const parsed = parseInt(snoozeBuffer, 10);
+  return !isNaN(parsed) && parsed > 0 ? parsed : 15;
+}
+
 // Default initial data matching the Pebble design
 const DEFAULT_STATE = {
   lastSubmittedText: null,
@@ -222,8 +266,49 @@ class Store {
 
   updateSettings(patch) {
     this.state.settings = { ...this.state.settings, ...patch };
+    if (patch.defaultWakeTime !== undefined || patch.snoozeBuffer !== undefined) {
+      this._syncWakeAndSnooze();
+    }
     this._notify();
     return this.state.settings;
+  }
+
+  /**
+   * Keep daily wake alarms, profile wake time, and existing memory entries
+   * in sync when defaultWakeTime or snoozeBuffer changes.
+   */
+  _syncWakeAndSnooze() {
+    const wakeMins = parseTimeLabelToMinutes(this.state.settings.defaultWakeTime);
+    const snoozeMins = parseSnoozeMinutes(this.state.settings.snoozeBuffer);
+
+    if (wakeMins !== null) {
+      const formatted12 = formatMinutes12(wakeMins);
+      this.state.settings.defaultWakeTime = formatted12;
+      this.state.profile.wakeTime = formatted12;
+
+      const wakeAlarm = this.state.alarms.find((a) => a.id === 'alarm-daily-1');
+      if (wakeAlarm) {
+        wakeAlarm.time = formatMinutes24(wakeMins);
+        wakeAlarm.lastFiredOn = null;
+      }
+
+      const fixedWake = this.state.memory?.fixed?.find((f) => f.id === 'f-1');
+      if (fixedWake) {
+        fixedWake.time = formatted12;
+      }
+    }
+
+    const baseWake = wakeMins !== null ? wakeMins : 7 * 60;
+    const snoozeAlarm = this.state.alarms.find((a) => a.id === 'alarm-daily-2');
+    if (snoozeAlarm) {
+      snoozeAlarm.time = formatMinutes24(baseWake + snoozeMins);
+      snoozeAlarm.lastFiredOn = null;
+    }
+
+    const snoozeHabit = this.state.memory?.habits?.find((h) => h.id === 'm-4');
+    if (snoozeHabit) {
+      snoozeHabit.duration = `+${snoozeMins} min`;
+    }
   }
 
   toggleAlarm(alarmId) {
@@ -290,7 +375,7 @@ class Store {
   }
 
   /** Push an alarm's time forward by N minutes from right now, and let it fire again. */
-  snoozeAlarm(alarmId, minutes = 15) {
+  snoozeAlarm(alarmId, minutes = parseSnoozeMinutes(this.state.settings?.snoozeBuffer)) {
     const alarm = this.state.alarms.find((a) => a.id === alarmId);
     if (alarm) {
       const t = new Date(Date.now() + minutes * 60000);

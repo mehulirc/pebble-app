@@ -1,12 +1,46 @@
-import { goScreen } from './navigation.js?v=4';
-import { store } from './store.js?v=4';
-import { processTranscript, appendMissedItem } from './intake.js?v=4';
-import { setPreviewRingingAlarm, snoozeCurrentAlarm, dismissCurrentAlarm } from './alarm-clock.js?v=4';
+import { goScreen } from './navigation.js?v=5';
+import { store, parseTimeLabelToMinutes } from './store.js?v=5';
+import { processTranscript, appendMissedItem } from './intake.js?v=5';
+import { setPreviewRingingAlarm, snoozeCurrentAlarm, dismissCurrentAlarm, previewAlarmTone } from './alarm-clock.js?v=5';
+
+const SNOOZE_OPTIONS = [5, 10, 15, 20, 30];
+const TONE_OPTIONS = ['Soft chime', 'Warm bell', 'Gentle pulse'];
 
 export function initUI() {
   document.addEventListener('click', handleClick);
   document.addEventListener('keydown', handleKeydown);
   document.addEventListener('input', handleInput);
+  document.addEventListener('focusout', handleFocusOut);
+}
+
+function openWakeTimeEditor() {
+  const label = document.getElementById('settings-waketime');
+  const input = document.getElementById('settings-waketime-input');
+  if (!label || !input) return;
+  if (input.style.display !== 'none') return;
+  input.value = store.getSettings().defaultWakeTime || '7:00 AM';
+  label.style.display = 'none';
+  input.style.display = 'inline-block';
+  input.focus();
+  input.select();
+}
+
+function closeWakeTimeEditor(save) {
+  const label = document.getElementById('settings-waketime');
+  const input = document.getElementById('settings-waketime-input');
+  if (!label || !input || input.style.display === 'none') return;
+  const candidate = input.value.trim();
+  input.style.display = 'none';
+  label.style.display = '';
+  if (save && parseTimeLabelToMinutes(candidate) !== null) {
+    store.updateSettings({ defaultWakeTime: candidate });
+  }
+}
+
+function handleFocusOut(e) {
+  if (e.target?.id === 'settings-waketime-input') {
+    closeWakeTimeEditor(true);
+  }
 }
 
 export function submitTextInput() {
@@ -103,10 +137,32 @@ function handleClick(e) {
         name: nameVal || 'Mehuli',
         wakeTime: wakeVal || '7:00 AM',
       });
-      if (wakeVal) {
+      if (wakeVal && parseTimeLabelToMinutes(wakeVal) !== null) {
         store.updateSettings({ defaultWakeTime: wakeVal });
       }
       // Continue to let data-screen navigate to home
+    }
+
+    if (action === 'edit-waketime') {
+      openWakeTimeEditor();
+      return;
+    }
+
+    if (action === 'cycle-snooze') {
+      const currentMins = parseInt(store.getSettings().snoozeBuffer, 10) || 15;
+      const idx = SNOOZE_OPTIONS.indexOf(currentMins);
+      const nextMins = SNOOZE_OPTIONS[(idx + 1) % SNOOZE_OPTIONS.length];
+      store.updateSettings({ snoozeBuffer: `${nextMins} min` });
+      return;
+    }
+
+    if (action === 'cycle-tone') {
+      const currentTone = store.getSettings().alarmTone || TONE_OPTIONS[0];
+      const idx = TONE_OPTIONS.indexOf(currentTone);
+      const nextTone = TONE_OPTIONS[(idx + 1) % TONE_OPTIONS.length];
+      store.updateSettings({ alarmTone: nextTone });
+      previewAlarmTone(nextTone);
+      return;
     }
 
     if (action === 'confirm-alarms') {
@@ -126,7 +182,7 @@ function handleClick(e) {
     }
 
     if (action === 'snooze-alarm') {
-      snoozeCurrentAlarm(15);
+      snoozeCurrentAlarm();
       return;
     }
 
@@ -182,11 +238,11 @@ function handleClick(e) {
       return;
     }
     if (action === 'start-recording') {
-      import('./voice.js?v=4').then(m => m.startRecording());
+      import('./voice.js?v=5').then(m => m.startRecording());
       return;
     }
     if (action === 'finish-recording') {
-      import('./voice.js?v=4').then(m => m.doProcessing());
+      import('./voice.js?v=5').then(m => m.doProcessing());
       return;
     }
     if (action === 'history-expand') {
@@ -244,6 +300,17 @@ function handleKeydown(e) {
     if (e.key === 'Enter') {
       e.preventDefault();
       submitMissedItem();
+    }
+    return;
+  }
+
+  if (active?.id === 'settings-waketime-input') {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      closeWakeTimeEditor(true);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closeWakeTimeEditor(false);
     }
     return;
   }

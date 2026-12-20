@@ -1,4 +1,4 @@
-import { processTranscript } from './intake.js?v=4';
+import { processTranscript } from './intake.js?v=5';
 
 let isRecording = false;
 let recordTimer = null;

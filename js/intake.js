@@ -4,15 +4,16 @@
  * (ui.js) and the real speech-recognition path (voice.js), so there is a
  * single place that defines "what happens when the user tells Pebble a plan".
  */
-import { store } from './store.js?v=4';
-import { parseText } from './parser.js?v=4';
-import { goScreen } from './navigation.js?v=4';
+import { store } from './store.js?v=5';
+import { parseText } from './parser.js?v=5';
+import { goScreen } from './navigation.js?v=5';
 
 export function processTranscript(rawText) {
   if (!rawText || !rawText.trim()) return;
   const text = rawText.trim();
+  const skipRoutineReminders = store.getSettings().skipRoutineReminders !== false;
 
-  const parsed = parseText(text, new Date());
+  const parsed = parseText(text, new Date(), { skipRoutineReminders });
   store.setPendingEvents(parsed);
 
   const now = new Date();
@@ -39,7 +40,8 @@ export function processTranscript(rawText) {
  */
 export function appendMissedItem(rawText) {
   if (!rawText || !rawText.trim()) return;
-  const parsed = parseText(rawText.trim(), new Date());
+  const skipRoutineReminders = store.getSettings().skipRoutineReminders !== false;
+  const parsed = parseText(rawText.trim(), new Date(), { skipRoutineReminders });
   if (parsed.length === 0) return;
   store.setPendingEvents([...store.getPendingEvents(), ...parsed]);
 }

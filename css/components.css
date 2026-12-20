@@ -421,6 +421,19 @@
   color: var(--accent-text);
 }
 
+.settings-inline-input {
+  width: 82px;
+  text-align: right;
+  font-family: var(--font);
+  font-size: 13px;
+  color: var(--accent-text);
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(232, 113, 90, 0.45);
+  border-radius: 8px;
+  padding: 2px 6px;
+  outline: none;
+}
+
 .section-label {
   font-size: 10px;
   letter-spacing: 2px;
